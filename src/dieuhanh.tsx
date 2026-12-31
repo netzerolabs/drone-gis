@@ -897,8 +897,7 @@ function App() {
             </small>
           </article>
           <footer>
-            Dữ liệu và địa hình giả lập, chỉ dùng để minh họa. Mô hình dựa trên
-            FleetPulse GIS.
+            Dữ liệu và địa hình giả lập, chỉ dùng để minh họa. Long Ngo phát triển, Giấy phép MIT.
           </footer>
         </aside>
       )}
