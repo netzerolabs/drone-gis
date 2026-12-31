@@ -2,7 +2,9 @@ import { LightCity } from "./LightCity";
 import "./dieuhanh.css";
 import { BangDieuKhien } from "./BangDieuKhien";
 import { flightStats } from "./engines/flightStats";
-import { useState, useRef, useEffect, memo, lazy, Suspense } from "react";
+import { useState, useRef, useEffect, memo, lazy, Suspense, useMemo, useCallback } from "react";
+import { SimulationTimeline } from "./SimulationTimeline";
+import "./command.css";
 import { createRoot } from "react-dom/client";
 import type { SaigonMonsoonSceneController as Scene } from "./engines/saigonMonsoonSceneEngine";
 import type { ProjectedCalloutPin } from "./graphics";
@@ -28,8 +30,6 @@ import {
   MapPinPlusIcon,
   AlertTriangleIcon,
   CrosshairIcon,
-  PlayIcon,
-  PauseIcon,
   CompassTourIcon,
   SunIcon,
   DownloadIcon,
@@ -191,15 +191,18 @@ function App() {
   const [dashboard, showDashboard] = useState(location.hash === "#dashboard");
   const [realCity, showRealCity] = useState(false);
   const [vr, showVR] = useState(false);
+  const [panelWidth,setPanelWidth]=useState(()=>Math.min(440,Math.max(360,window.innerWidth*.3)));
+  const [collapsed,setCollapsed]=useState(false), [sheet,setSheet]=useState<15|45|90>(45);
+  const resizePanel=useRef<{x:number;w:number}|null>(null), sheetDrag=useRef<number|null>(null);
   useEffect(() => {
     const sync = () => showDashboard(location.hash === "#dashboard");
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
-  function seek(t: number) {
-    clock.current = t;
-    tick(t);
-    play(false);
+  function seek(t: number,pause=true) {
+    clock.current = Math.max(0,t);
+    tick(clock.current);
+    if(pause)play(false);
   }
 
   const [s, set] = useState(createInitialUrbanTwin),
@@ -210,7 +213,7 @@ function App() {
     [sceneType, setSceneType] = useState<typeof Scene | null>(null),
     [fail, error] = useState(false);
   const [run, play] = useState(true),
-    [rate, speed] = useState(10),
+    [rate, speed] = useState(1),
     [time, tick] = useState(0),
     [sky, change] = useState<keyof typeof weather>("DAWN_BREAK");
   const [view, look] = useState<"all" | "follow" | "tour">("all"),
@@ -258,14 +261,20 @@ function App() {
       }
     }
   }
-  const handlers = useRef({ ground, choose });
-  handlers.current = { ground, choose };
-  function choose(key: string) {
-    pick(key);
-    look("follow");
-    arm(null);
-    open("");
-  }
+  const choose=useCallback((key:string)=>{
+    pick(key);look(v=>v==="follow"?"all":v);arm(null);open("");
+  },[]);
+  const follow=useCallback((key:string)=>{
+    pick(key);look("follow");arm(null);open("");
+  },[]);
+  const cancelFollow=useCallback(()=>look("all"),[]);
+  const lastPicked=useRef({key:"",at:0});
+  useEffect(()=>{
+    const esc=(e:KeyboardEvent)=>{if(e.key==="Escape"){look("all");arm(null);open("")}};
+    window.addEventListener("keydown",esc);return()=>window.removeEventListener("keydown",esc)
+  },[]);
+  const handlers=useRef({ground,choose});
+  handlers.current={ground,choose};
   function ground(x: number, z: number) {
     if (!tool) return;
     if (tool === "stop") {
@@ -278,6 +287,7 @@ function App() {
           x,
           z,
           kind: tool === "jam" ? "TRAFFIC_JAM" : "FLOOD_ZONE",
+          createdAtSec: Math.floor(clock.current),
         }),
       );
       report(tool === "jam" ? "Đã thêm điểm ùn tắc" : "Đã thêm vùng ngập");
@@ -295,7 +305,7 @@ function App() {
     const el = host.current!;
     try {
       const c = new sceneType(el, s, {
-        onUnitPicked: (_, key) => handlers.current.choose(key),
+        onUnitPicked: (_,key)=>{const now=performance.now();if(lastPicked.current.key===key&&now-lastPicked.current.at<400)follow(key);else handlers.current.choose(key);lastPicked.current={key,at:now}},
         onGroundClicked: (x, z) => handlers.current.ground(x, z),
         onHoverChanged: (key) => (el.style.cursor = key ? "pointer" : "grab"),
         onTourStateChanged: (t) => {
@@ -335,9 +345,9 @@ function App() {
       frame = 0,
       draw = 0;
     function next(now: number) {
-      clock.current += Math.max(0, (now - last) / 1000) * rate;
+      clock.current += document.hidden ? 0 : Math.min(.25,Math.max(0,(now-last)/1000))*rate;
       last = now;
-      if (now - draw > (map ? 125 : 250)) {
+      if (!document.hidden && now - draw >= 100) {
         tick(clock.current);
         draw = now;
       }
@@ -364,9 +374,8 @@ function App() {
     const c = scene.current;
     if (!c || map) return;
     c.setFollowedUnit(air ? "DRONE" : "VAN", id);
-    if (view === "tour") c.setTourActive(true);
-    else if (view === "all") c.resetCamera();
-    else c.setCameraMode(air ? "DRONE_FOLLOW" : "STREET_CHASE");
+    if(view==="tour")c.setTourActive(true);
+    else{c.setTourActive(false);c.setCameraMode(view==="all"?"ISOMETRIC":air?"DRONE_FOLLOW":"STREET_CHASE");c.setSelectedUnit(id);}
   }, [view, id, map, sceneType]);
   const fleet = [
     ...s.drones.map((d) => {
@@ -411,6 +420,10 @@ function App() {
     scene.current?.resetCamera();
     report("Đã đặt lại kịch bản");
   }
+  const eventSecond=Math.floor(time);
+  const timelineEvents=useMemo(()=>[...s.hazards.map(h=>({at:h.createdAtSec,label:h.label})),
+    ...s.drones.flatMap(d=>flightStats(d,eventSecond,s.stops.find(a=>a.id===d.destination.stopId)?.slaMinutes??0).events.filter(e=>e.at>=0&&e.delivered).map(e=>({at:e.at,label:e.id+" · "+e.kind})))], [s,eventSecond]);
+  function togglePanel(){setCollapsed(v=>!v);setSheet(45)}
   function exportData() {
     const rows = fleet.map((u) => {
       const p = urbanXZToLatLng(u.pos);
@@ -491,7 +504,7 @@ function App() {
     );
   }
   return (
-    <main className={dashboard ? "overview" : ""}>
+    <main className={"command-center "+(dashboard?"overview ":"")+(collapsed?"panel-closed":"")} style={{"--panel-width":panelWidth+"px","--sheet-height":sheet+"%"} as React.CSSProperties}>
       <header>
         <div className="brand">
           <DroneIcon />
@@ -509,6 +522,7 @@ function App() {
         <div className={run ? "status" : "status paused"}>
           {run ? "Đang mô phỏng" : "Tạm dừng"}
         </div>
+        <button onClick={togglePanel} aria-label={collapsed?"Mở bảng điều khiển":"Thu gọn bảng điều khiển"}>{collapsed?"Mở bảng":"Thu gọn"}</button>
         <button onClick={exportData} aria-label="Xuất dữ liệu CSV">
           <DownloadIcon />
           <span>Xuất dữ liệu</span>
@@ -526,6 +540,9 @@ function App() {
             reset={resetView}
             id={id}
             choose={choose}
+            follow={follow}
+            cancelFollow={cancelFollow}
+            running={run}
             ground={ground}
           />
         )}
@@ -621,6 +638,8 @@ function App() {
             >
               HD
             </button>
+          </div>
+          <div className="group urban-group" aria-label="Đô thị TP.HCM">
             <button onClick={openVR} title="Mô phỏng drone VR trên dữ liệu gốc TP.HCM">VR</button>
             <button onClick={openRealCity} title="Mở bản đồ dữ liệu gốc TP.HCM">3D gốc</button>
           </div>
@@ -647,6 +666,9 @@ function App() {
             <LayersIcon />
             Lớp
           </button>
+          <label className="vehicle-search"><select aria-label="Tìm phương tiện" value={id} onChange={e=>choose(e.target.value)}>
+            {fleet.map(u=><option key={u.key} value={u.key}>{u.key}</option>)}
+          </select></label>
           <button
             className={menu === "events" || tool ? "on" : ""}
             onClick={() => open(menu === "events" ? "" : "events")}
@@ -750,6 +772,11 @@ function App() {
               : notice + " ×"}
           </button>
         )}
+        {!map&&view==="follow"&&<button className="mini-map" title="Trở về toàn cảnh" onClick={()=>{look("all");resetLight(v=>v+1)}}>
+          <svg viewBox="-51 -51 102 102" aria-label="Bản đồ định vị mô phỏng">
+            <Base s={s} l={l}/>
+            <circle cx={unit.pos.x} cy={unit.pos.z} r="3.2" fill="#2dd4bf" stroke="#fff" strokeWidth=".7"/>
+          </svg><small>{id} · Toàn cảnh</small></button>}
         <div className="bottom">
           <div className="caption">
             {loading
@@ -766,59 +793,22 @@ function App() {
                       ? "Đang tham quan thành phố"
                       : "Theo sát " + id}
           </div>
-          <div className="transport">
-            <button
-              className="start"
-              aria-label={run ? "Tạm dừng" : "Tiếp tục"}
-              onClick={() => play(!run)}
-            >
-              {run ? <PauseIcon /> : <PlayIcon />}
-            </button>
-            <strong>
-              {[
-                Math.floor(time / 3600),
-                Math.floor(time / 60) % 60,
-                Math.floor(time) % 60,
-              ]
-                .map((n) => String(n).padStart(2, "0"))
-                .join(":")}
-            </strong>
-            {[1, 10, 30].map((n) => (
-              <button
-                key={n}
-                className={rate === n ? "on" : ""}
-                onClick={() => speed(n)}
-              >
-                {n}×
-              </button>
-            ))}
-            {!map && (
-              <>
-                <button
-                  aria-label="Toàn cảnh"
-                  className={view === "all" ? "on" : ""}
-                  onClick={() => {
-                    look("all");
-                    resetLight((v) => v + 1);
-                    scene.current?.resetCamera();
-                  }}
-                >
-                  <CrosshairIcon />
-                  <span>Toàn cảnh</span>
-                </button>
-                <button
-                  aria-label="Tham quan"
-                  className={view === "tour" ? "on" : ""}
-                  onClick={() => look(view === "tour" ? "all" : "tour")}
-                >
-                  <CompassTourIcon />
-                  <span>Tham quan</span>
-                </button>
-              </>
-            )}
-          </div>
+          {!map&&<div className="transport camera-controls" aria-label="Camera">
+            <button aria-label="Toàn cảnh" className={view==="all"?"on":""} onClick={()=>{look("all");resetLight(v=>v+1);scene.current?.resetCamera()}}><CrosshairIcon/><span>Toàn cảnh</span></button>
+            <button aria-label="Theo sát" className={view==="follow"?"on":""} onClick={()=>view==="follow"?cancelFollow():follow(id)}><DroneIcon/><span>Theo sát</span></button>
+            <button aria-label="Tham quan" className={view==="tour"?"on":""} onClick={()=>look(view==="tour"?"all":"tour")}><CompassTourIcon/><span>Tham quan</span></button>
+          </div>}
         </div>
       </section>
+      {!collapsed&&<div className="command-panel">
+        <div className="panel-resize" role="separator" tabIndex={0} aria-label="Thay đổi chiều rộng bảng điều khiển" aria-orientation="vertical"
+          onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);resizePanel.current={x:e.clientX,w:panelWidth}}}
+          onPointerMove={e=>{const p=resizePanel.current;if(p)setPanelWidth(Math.min(640,Math.max(340,p.w+p.x-e.clientX)))}}
+          onPointerUp={()=>{resizePanel.current=null}} onPointerCancel={()=>{resizePanel.current=null}}
+          onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();setPanelWidth(v=>Math.min(640,Math.max(340,v+(e.key==="ArrowLeft"?20:-20))))}}}/>
+        <div className="sheet-handle" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);sheetDrag.current=e.clientY}} onPointerUp={e=>{if(sheetDrag.current!==null){const dy=e.clientY-sheetDrag.current;sheetDrag.current=null;if(Math.abs(dy)>20)setSheet(v=>dy<0?(v===15?45:90):(v===90?45:15))}}}>
+          <div className="sheet-grip"/><div className="sheet-options">{([15,45,90] as const).map(n=><button key={n} aria-pressed={sheet===n} className={sheet===n?"on":""} onClick={()=>setSheet(n)}>{n===15?"KPI":n===45?"Đội xe":"Chi tiết"}</button>)}</div>
+        </div>
       {dashboard ? (
         <BangDieuKhien
           s={s}
@@ -826,6 +816,7 @@ function App() {
           choose={choose}
           time={time}
           seek={seek}
+          follow={follow}
           stopName={stopName}
         />
       ) : (
@@ -961,6 +952,7 @@ function App() {
                 </div>
               ))}
             </div>
+            <button className="detail-follow" onClick={()=>follow(id)}>Theo sát {id}</button>
             <small>
               Vị trí mô phỏng · {coord.lat.toFixed(5)}° B,{" "}
               {coord.lng.toFixed(5)}° Đ
@@ -971,7 +963,8 @@ function App() {
             triển, Giấy phép MIT.
           </footer>
         </aside>
-      )}
+      )}</div>}
+      <SimulationTimeline time={time} run={run} rate={rate} play={play} speed={speed} seek={seek} events={timelineEvents}/>
     </main>
   );
 }

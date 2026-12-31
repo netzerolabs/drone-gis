@@ -1493,6 +1493,9 @@ export class SaigonMonsoonSceneController {
     this.selectedId = mode === 'ISOMETRIC' ? null : this.followedUnit.id;
   }
 
+  // Selection controls visual callout emphasis independently of camera mode.
+  public setSelectedUnit(id: string | null): void { this.selectedId = id; }
+
   public setFollowedUnit(kind: 'DRONE' | 'VAN', id: string): void {
     this.followedUnit = { kind, id };
     if (this.cameraMode !== 'ISOMETRIC') {

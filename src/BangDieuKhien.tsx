@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { flightStats } from "./engines/flightStats";
 import type { UrbanTwinState } from "./engines/urbanDroneTwinEngine";
 import { DroneIcon } from "./components/Icons";
@@ -18,37 +18,30 @@ type Props = {
   id: string;
   choose: (key: string) => void;
   seek: (seconds: number) => void;
+  follow: (key:string)=>void;
   stopName: (id: string) => string;
 };
-export function BangDieuKhien({ s, time, id, choose, seek, stopName }: Props) {
+export function BangDieuKhien({ s, time, id, choose, seek, follow, stopName }: Props) {
   const [only, setOnly] = useState(false);
-  const rows = s.drones.map((d) =>
-    flightStats(
-      d,
-      time,
-      s.stops.find((a) => a.id === d.destination.stopId)!.slaMinutes,
-    ),
-  );
-  const current = rows.find((a) => a.d.droneId === id);
-  const total = rows.reduce((n, r) => n + r.completed, 0),
-    late = rows.reduce((n, r) => n + (r.late ? r.completed : 0), 0);
-  const events = rows
-    .filter((r) => !only || !current || r === current)
-    .flatMap((r) =>
-      r.events.map((e) => ({
-        ...e,
-        location: stopName(r.d.destination.stopId),
-      })),
-    )
-    .sort((a, b) => b.at - a.at)
-    .slice(0, 12);
-  const end = Math.max(3600, Math.ceil(time / 3600) * 3600);
-  const van = s.vans.find((v) => v.vehicleId === id);
+  // KPI/log data update at one simulated second; selected chart retains finer time.
+  const second=Math.floor(time);
+  const rows=useMemo(()=>s.drones.map(d=>flightStats(d,second,s.stops.find(a=>a.id===d.destination.stopId)?.slaMinutes??0)),[s,second]);
+  const selected=rows.find(a=>a.d.droneId===id);
+  const current=selected?flightStats(selected.d,time,selected.deadlineMin):undefined;
+  const total=rows.reduce((n,r)=>n+r.completed,0),late=rows.reduce((n,r)=>n+(r.late?r.completed:0),0);
+  const events=useMemo(()=>rows.filter(r=>!only||!selected||r.d.droneId===selected.d.droneId).flatMap(r=>r.events.map(e=>({...e,location:stopName(r.d.destination.stopId)}))).sort((a,b)=>b.at-a.at).slice(0,12),[rows,only,selected,stopName]);
+  const van=s.vans.find(v=>v.vehicleId===id);
+  const alerts=useMemo(()=>{
+    const a:{key:string;level:"critical"|"warning"|"info";text:string}[]=[];
+    for(const r of rows){if(r.battery<20)a.push({key:r.d.droneId,level:r.battery<12?"critical":"warning",text:"Pin ước tính "+r.battery+"%"});if(r.late)a.push({key:r.d.droneId,level:"warning",text:"Dự kiến trễ hạn"});}
+    for(const v of s.vans){if(Math.abs(v.currentTempC-v.targetTempC)>2)a.push({key:v.vehicleId,level:"warning",text:"Lệch nhiệt độ mục tiêu hơn 2°C"});if(v.isRerouted)a.push({key:v.vehicleId,level:"info",text:"Đã đổi tuyến mô phỏng"});}
+    return a;
+  },[rows,s]);
   return (
     <aside className="monitor">
       <div className="heading">
         <h1>Bảng điều khiển</h1>
-        <strong>{clock(time)}</strong>
+        <span className="monitor-live">DỮ LIỆU GIẢ LẬP</span>
       </div>
       <div className="totals">
         {[
@@ -56,6 +49,8 @@ export function BangDieuKhien({ s, time, id, choose, seek, stopName }: Props) {
           ["Đã giao", total],
           ["Đúng hạn", total - late],
           ["Trễ hạn", late],
+          ["Hoạt động", s.kpis.totalActiveUnits],
+          ["Đúng hạn %", total ? Math.round((total-late)*100/total)+"%" : "—"],
         ].map(([label, n]) => (
           <div key={label}>
             <small>{label}</small>
@@ -63,17 +58,9 @@ export function BangDieuKhien({ s, time, id, choose, seek, stopName }: Props) {
           </div>
         ))}
       </div>
-      <div className="scrub">
-        <button onClick={() => seek(0)}>Về đầu</button>
-        <input
-          aria-label="Tua thời gian mô phỏng"
-          type="range"
-          min={0}
-          max={end}
-          value={Math.floor(time)}
-          onChange={(e) => seek(+e.target.value)}
-        />
-        <small>{clock(end)}</small>
+      <div className="heading alerts-title"><h2>Trung tâm cảnh báo</h2><small>{alerts.length} cảnh báo</small></div>
+      <div className="alerts" aria-live="polite">
+        {alerts.length?alerts.map((a,i)=><button key={a.key+i} className={"alert "+a.level} onClick={()=>follow(a.key)}><i/><b>{a.key}</b><span>{a.text}</span><span>Định vị</span></button>):<div className="alert-empty"><i/>Chưa có cảnh báo theo ngưỡng mô phỏng.</div>}
       </div>
       <div className="heading">
         <h2>Tiến độ chuyến bay</h2>
@@ -94,6 +81,7 @@ export function BangDieuKhien({ s, time, id, choose, seek, stopName }: Props) {
             className={"line " + (d.droneId === id ? "selected" : "")}
             key={d.droneId}
             onClick={() => choose(d.droneId)}
+            onDoubleClick={()=>follow(d.droneId)}
             aria-pressed={id === d.droneId}
           >
             <b>{d.droneId}</b>
@@ -115,6 +103,7 @@ export function BangDieuKhien({ s, time, id, choose, seek, stopName }: Props) {
             <h3>
               <DroneIcon /> {id} · Chuyến {current.trip}
             </h3>
+            <button onClick={()=>follow(id)} title="Theo sát phương tiện">Theo sát</button>
             <b>
               {current.phase.returning
                 ? "Về bãi"
@@ -213,6 +202,7 @@ export function BangDieuKhien({ s, time, id, choose, seek, stopName }: Props) {
             key={v.vehicleId}
             className={id === v.vehicleId ? "on" : ""}
             onClick={() => choose(v.vehicleId)}
+            onDoubleClick={()=>follow(v.vehicleId)}
           >
             {v.vehicleId}
             <small>{number(v.currentTempC)} °C</small>
@@ -228,13 +218,13 @@ export function BangDieuKhien({ s, time, id, choose, seek, stopName }: Props) {
         )}
       </div>
       {events.map((e) => (
-        <div className="evt" key={e.id + e.at}>
+        <button className="evt" key={e.id+e.at} onClick={()=>seek(Math.max(0,e.at))} title="Tua đến thời điểm sự kiện">
           <time>{clock(e.at)}</time>
           <b>{e.id}</b>
           <span>
             {e.kind} · {e.location}
           </span>
-        </div>
+        </button>
       ))}
       <footer>
         Mô phỏng theo phương án hiện tại. Nhật ký được tính lại khi đổi tuyến

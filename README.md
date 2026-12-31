@@ -16,6 +16,14 @@ Cảnh 3D gốc là lớp tham chiếu trực quan độc lập: không chồng 
 
 Chọn **VR** cạnh 3D, 2D và HD trong Mô phỏng hoặc Dashboard. Cảnh sử dụng trực tiếp `city3d/worker.js`, `city3d/city.json` và `city3d/names.json`, giữ toàn bộ 176.831 bản ghi nhà và 15 công trình nổi bật. Three.js sử dụng khối bao giản lược từ hình học gốc, instancing theo cụm, nền sông và khu vực từ raster gốc. Tour drone là chuyển động trang trí độc lập, không phải tọa độ tuyến giao hàng hay hệ dẫn đường. Có góc theo drone, FPV, toàn cảnh, tạm dừng, tua thời gian, chỉnh tốc độ và WebXR trên kính tương thích (góc nhìn tĩnh chống say chuyển động). Thiết bị thiếu WebGL 2 tự dùng Canvas 2.5D với drone giả lập di chuyển. Không cần thiết bị thật, camera, GPS hoặc quyền vị trí.
 
+## Drone GIS 5.0 · Urban Digital Twin
+
+- Camera: chọn bằng click, theo sát bằng nút hoặc double-click, Esc thoát theo sát; nội suy thời gian cho zoom và chuyển camera. Tương tác kéo ngắt theo sát.
+- Dựng hình Canvas: cache thứ tự công trình theo góc, culling ngoài khung nhìn, hai lớp raster quét riêng, tái sử dụng raster dịch chuyển trong vùng đệm; giảm chi tiết khi camera chuyển động. Điều chỉnh ngân sách khung hình theo thời gian vẽ đo được; hiển thị FPS thực tế và số lượt vẽ nền/giây. Không vẽ khi tạm dừng và không đổi trạng thái; ngừng khi tab ẩn.
+- Dashboard ưu tiên bản đồ khoảng 70% trên desktop, hỗ trợ kéo rộng/thu gọn bảng và bottom sheet KPI/đội xe/chi tiết trên tablet/mobile. Bổ sung 6 KPI, cảnh báo mô phỏng theo ngưỡng, định vị phương tiện, nhật ký có thể tua đến sự kiện. Timeline chung cung cấp 0,5×–30× (mặc định 1×), ±10 giây, phát/tạm dừng, tua và đánh dấu sự kiện; giữ trạng thái phát trước khi kéo.
+- 2D/3D/HD, VR, bản đồ đô thị gốc giữ nguyên. Không nối hệ tọa độ tuyến giả lập với dữ liệu tòa nhà thực: lớp đô thị gốc và tour VR chỉ để trực quan hóa, không dùng vận hành phương tiện thật.
+- FPS 55–60 và các chỉ tiêu Web Vitals là mục tiêu, không phải cam kết trên mọi thiết bị. Cần đo trên thiết bị/GPU thật, chạy thử 60 phút và kiểm tra WebXR riêng.
+
 ## Chạy trang
 
 Dùng Node.js 22, chạy `npm ci` rồi `npm run dev`. Chạy `npm test` để kiểm thử và `npm run build` để tạo thư mục tĩnh `dist/`. Có thể kiểm tra bản dựng với `npm run preview`. Trang mô phỏng hoạt động độc lập với máy chủ .NET.
