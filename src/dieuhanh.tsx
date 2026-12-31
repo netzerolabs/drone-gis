@@ -1,3 +1,4 @@
+import { LightCity } from "./LightCity";
 import "./dieuhanh.css";
 import { BangDieuKhien } from "./BangDieuKhien";
 import { flightStats } from "./engines/flightStats";
@@ -200,6 +201,7 @@ function App() {
   const [s, set] = useState(createInitialUrbanTwin),
     [id, pick] = useState("DRN-01"),
     [map, showMap] = useState(true),
+    [resetView, resetLight] = useState(0),
     [loading, setLoading] = useState(false),
     [sceneType, setSceneType] = useState<typeof Scene | null>(null),
     [fail, error] = useState(false);
@@ -222,6 +224,15 @@ function App() {
     scene = useRef<Scene | null>(null),
     clock = useRef(0);
   const request = useRef(0);
+  function lightMode() {
+    request.current++;
+    setLoading(false);
+    setSceneType(null);
+    project([]);
+    showMap(false);
+    look("all");
+    resetLight((v) => v + 1);
+  }
   async function open3D() {
     look("all");
     if (scene.current) {
@@ -239,7 +250,7 @@ function App() {
     } catch {
       if (ticket === request.current) {
         setLoading(false);
-        report("Không tải được cảnh 3D. Bạn vẫn có thể dùng bản đồ 2D.");
+        report("Không tải được cảnh 3D. Đang giữ chế độ 3D nhẹ.");
       }
     }
   }
@@ -276,7 +287,7 @@ function App() {
     }
   }, [notice, s]);
   useEffect(() => {
-    if (!sceneType || fail) return;
+    if (!sceneType || fail || map) return;
     const el = host.current!;
     try {
       const c = new sceneType(el, s, {
@@ -293,7 +304,7 @@ function App() {
       c.syncMissionTime(() => clock.current);
       const lost = () => {
         error(true);
-        showMap(true);
+        lightMode();
       };
       const canvas = c.runtime.renderer.domElement;
       canvas.addEventListener("webglcontextlost", lost);
@@ -308,9 +319,9 @@ function App() {
       setLoading(false);
       el.replaceChildren();
       error(true);
-      showMap(true);
+      lightMode();
     }
-  }, [fail, sceneType]);
+  }, [fail, sceneType, map]);
   useEffect(() => {
     if (!run) {
       tick(clock.current);
@@ -322,7 +333,7 @@ function App() {
     function next(now: number) {
       clock.current += Math.max(0, (now - last) / 1000) * rate;
       last = now;
-      if (now - draw > (map ? 100 : 180)) {
+      if (now - draw > (map ? 125 : 250)) {
         tick(clock.current);
         draw = now;
       }
@@ -392,6 +403,7 @@ function App() {
     pick("DRN-01");
     open("");
     look("all");
+    resetLight((v) => v + 1);
     scene.current?.resetCamera();
     report("Đã đặt lại kịch bản");
   }
@@ -444,7 +456,20 @@ function App() {
         </button>
       </header>
       <section>
-        <div className="stage" ref={host} hidden={map} />
+        <div className="stage" ref={host} hidden={map || !sceneType} />
+        {!map && !sceneType && (
+          <LightCity
+            s={s}
+            l={l}
+            sky={sky}
+            clock={clock}
+            view={view}
+            reset={resetView}
+            id={id}
+            choose={choose}
+            ground={ground}
+          />
+        )}
         {map ? (
           <svg
             className="map"
@@ -509,17 +534,19 @@ function App() {
         <div className="toolbar">
           <div className="group">
             <button
-              disabled={loading || fail}
+              aria-pressed={!map}
               className={!map ? "on" : ""}
-              onClick={open3D}
+              onClick={lightMode}
             >
-              {loading ? "Đang tải…" : "3D"}
+              3D
             </button>
             <button
               className={map ? "on" : ""}
               onClick={() => {
                 request.current++;
                 setLoading(false);
+                setSceneType(null);
+                project([]);
                 showMap(true);
                 look("all");
               }}
@@ -561,16 +588,34 @@ function App() {
         {menu && (
           <div className="popup">
             {menu === "layers" ? (
-              (Object.keys(layers) as (keyof Layers)[]).map((key) => (
-                <label key={key}>
-                  <input
-                    type="checkbox"
-                    checked={l[key]}
-                    onChange={() => toggle({ ...l, [key]: !l[key] })}
-                  />
-                  {layers[key]}
-                </label>
-              ))
+              <>
+                {!map && (
+                  <button
+                    disabled={loading || fail}
+                    onClick={() => {
+                      open("");
+                      if (sceneType) lightMode();
+                      else open3D();
+                    }}
+                  >
+                    {sceneType
+                      ? "Dùng 3D nhẹ"
+                      : fail
+                        ? "WebGL 2 không khả dụng"
+                        : "Mở 3D chi tiết (WebGL)"}
+                  </button>
+                )}
+                {(Object.keys(layers) as (keyof Layers)[]).map((key) => (
+                  <label key={key}>
+                    <input
+                      type="checkbox"
+                      checked={l[key]}
+                      onChange={() => toggle({ ...l, [key]: !l[key] })}
+                    />
+                    {layers[key]}
+                  </label>
+                ))}
+              </>
             ) : (
               <>
                 {(Object.keys(actions) as (keyof typeof actions)[]).map(
@@ -638,13 +683,15 @@ function App() {
         <div className="bottom">
           <div className="caption">
             {loading
-              ? "Đang mở cảnh 3D · Chọn 2D để hủy"
-              : fail
-                ? "Không mở được WebGL 2 · Đang dùng sơ đồ 2D"
+              ? "Đang tải cảnh chi tiết…"
+              : fail && !map
+                ? "WebGL 2 không khả dụng · Đang dùng 3D nhẹ"
                 : map
                   ? "Sơ đồ mô phỏng · Bắc ở trên"
                   : view === "all"
-                    ? "Kéo để xoay · Ctrl + cuộn để thu phóng"
+                    ? sceneType
+                      ? "3D chi tiết · Kéo để xoay"
+                      : "3D nhẹ · Kéo để xoay · Ctrl + cuộn để thu phóng"
                     : view === "tour"
                       ? "Đang tham quan thành phố"
                       : "Theo sát " + id}
@@ -682,6 +729,7 @@ function App() {
                   className={view === "all" ? "on" : ""}
                   onClick={() => {
                     look("all");
+                    resetLight((v) => v + 1);
                     scene.current?.resetCamera();
                   }}
                 >
