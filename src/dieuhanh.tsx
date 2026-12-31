@@ -2,7 +2,7 @@ import { LightCity } from "./LightCity";
 import "./dieuhanh.css";
 import { BangDieuKhien } from "./BangDieuKhien";
 import { flightStats } from "./engines/flightStats";
-import { useState, useRef, useEffect, memo } from "react";
+import { useState, useRef, useEffect, memo, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import type { SaigonMonsoonSceneController as Scene } from "./engines/saigonMonsoonSceneEngine";
 import type { ProjectedCalloutPin } from "./graphics";
@@ -34,6 +34,8 @@ import {
   SunIcon,
   DownloadIcon,
 } from "./components/Icons";
+
+const CityVR = lazy(() => import("./CityVR"));
 
 const names = [
   "Kho lạnh Bến Thành",
@@ -188,6 +190,7 @@ const Base = memo(function Base({ s, l }: { s: UrbanTwinState; l: Layers }) {
 function App() {
   const [dashboard, showDashboard] = useState(location.hash === "#dashboard");
   const [realCity, showRealCity] = useState(false);
+  const [vr, showVR] = useState(false);
   useEffect(() => {
     const sync = () => showDashboard(location.hash === "#dashboard");
     window.addEventListener("hashchange", sync);
@@ -441,6 +444,38 @@ function App() {
     lightMode();
     showRealCity(true);
   }
+  function openVR() {
+    play(false);
+    lightMode();
+    showRealCity(false);
+    showVR(true);
+  }
+  function leaveVR(mode: "3D" | "2D" | "HD" | "Dashboard") {
+    showVR(false);
+    if (mode === "Dashboard") { location.hash = "#dashboard"; return; }
+    if (mode === "2D") { request.current++; setLoading(false); setSceneType(null); project([]); showMap(true); look("all"); }
+    else if (mode === "HD") void open3D();
+    else lightMode();
+  }
+  if (vr) {
+    return (
+      <main className="city-source">
+        <header>
+          <div className="brand"><DroneIcon /> Drone GIS</div>
+          <strong>TP.HCM · VR Drone</strong>
+          <div className="group">
+            <button onClick={() => leaveVR("3D")}>3D</button>
+            <button onClick={() => leaveVR("2D")}>2D</button>
+            <button onClick={() => leaveVR("HD")}>HD</button>
+            <button className="on" aria-pressed="true">VR</button>
+          </div>
+          <button onClick={() => leaveVR("Dashboard")}>Dashboard</button>
+        </header>
+        <div className="city-source-note">Dữ liệu bản đồ gốc TP.HCM · Tour drone độc lập, không phải tuyến bay thật · Đồng hồ Dashboard đang tạm dừng.</div>
+        <Suspense fallback={<div role="status" style={{padding:20}}>Đang mở VR…</div>}><CityVR /></Suspense>
+      </main>
+    );
+  }
   if (realCity) {
     return (
       <main className="city-source">
@@ -586,6 +621,7 @@ function App() {
             >
               HD
             </button>
+            <button onClick={openVR} title="Mô phỏng drone VR trên dữ liệu gốc TP.HCM">VR</button>
             <button onClick={openRealCity} title="Mở bản đồ dữ liệu gốc TP.HCM">3D gốc</button>
           </div>
           {!map && (

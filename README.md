@@ -12,6 +12,10 @@ Chọn **3D gốc** trên thanh công cụ để mở trình xem dữ liệu g�
 
 Cảnh 3D gốc là lớp tham chiếu trực quan độc lập: không chồng các tọa độ tuyến giả lập lên hệ tọa độ thực. Khi vào cảnh, đồng hồ mô phỏng được tạm dừng; quay về Mô phỏng hoặc Dashboard giữ nguyên trạng thái và giải phóng trình xem WebGL. Nguồn dữ liệu: [OpenStreetMap](https://www.openstreetmap.org/copyright), [Overture Maps](https://overturemaps.org/), [Google Open Buildings 2.5D Temporal](https://sites.research.google/gr/open-buildings/temporal/). Chiều cao đa số là ước tính. Không dùng để dẫn đường, điều khiển drone thực hoặc đo đạc.
 
+## VR Drone · tham quan ảo
+
+Chọn **VR** cạnh 3D, 2D và HD trong Mô phỏng hoặc Dashboard. Cảnh sử dụng trực tiếp `city3d/worker.js`, `city3d/city.json` và `city3d/names.json`, giữ toàn bộ 176.831 bản ghi nhà và 15 công trình nổi bật. Three.js sử dụng khối bao giản lược từ hình học gốc, instancing theo cụm, nền sông và khu vực từ raster gốc. Tour drone là chuyển động trang trí độc lập, không phải tọa độ tuyến giao hàng hay hệ dẫn đường. Có góc theo drone, FPV, toàn cảnh, tạm dừng, tua thời gian, chỉnh tốc độ và WebXR trên kính tương thích (góc nhìn tĩnh chống say chuyển động). Thiết bị thiếu WebGL 2 tự dùng Canvas 2.5D với drone giả lập di chuyển. Không cần thiết bị thật, camera, GPS hoặc quyền vị trí.
+
 ## Chạy trang
 
 Dùng Node.js 22, chạy `npm ci` rồi `npm run dev`. Chạy `npm test` để kiểm thử và `npm run build` để tạo thư mục tĩnh `dist/`. Có thể kiểm tra bản dựng với `npm run preview`. Trang mô phỏng hoạt động độc lập với máy chủ .NET.
