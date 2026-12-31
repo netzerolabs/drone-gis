@@ -200,7 +200,7 @@ function App() {
 
   const [s, set] = useState(createInitialUrbanTwin),
     [id, pick] = useState("DRN-01"),
-    [map, showMap] = useState(true),
+    [map, showMap] = useState(false),
     [resetView, resetLight] = useState(0),
     [loading, setLoading] = useState(false),
     [sceneType, setSceneType] = useState<typeof Scene | null>(null),
@@ -363,7 +363,7 @@ function App() {
     if (view === "tour") c.setTourActive(true);
     else if (view === "all") c.resetCamera();
     else c.setCameraMode(air ? "DRONE_FOLLOW" : "STREET_CHASE");
-  }, [view, id, map]);
+  }, [view, id, map, sceneType]);
   const fleet = [
     ...s.drones.map((d) => {
       const f = flightPhase(d, time);
@@ -449,7 +449,9 @@ function App() {
             Bảng điều khiển
           </a>
         </nav>
-        <div className="status">{run ? "Đang mô phỏng" : "Tạm dừng"}</div>
+        <div className={run ? "status" : "status paused"}>
+          {run ? "Đang mô phỏng" : "Tạm dừng"}
+        </div>
         <button onClick={exportData} aria-label="Xuất dữ liệu CSV">
           <DownloadIcon />
           <span>Xuất dữ liệu</span>
@@ -534,8 +536,8 @@ function App() {
         <div className="toolbar">
           <div className="group">
             <button
-              aria-pressed={!map}
-              className={!map ? "on" : ""}
+              aria-pressed={!map && !sceneType}
+              className={!map && !sceneType ? "on" : ""}
               onClick={lightMode}
             >
               3D
@@ -552,6 +554,15 @@ function App() {
               }}
             >
               2D
+            </button>
+            <button
+              aria-pressed={!!sceneType}
+              className={sceneType ? "on" : ""}
+              disabled={loading || fail}
+              title="Cảnh chi tiết WebGL 2"
+              onClick={() => void open3D()}
+            >
+              HD
             </button>
           </div>
           {!map && (
@@ -691,7 +702,7 @@ function App() {
                   : view === "all"
                     ? sceneType
                       ? "3D chi tiết · Kéo để xoay"
-                      : "3D nhẹ · Kéo để xoay · Ctrl + cuộn để thu phóng"
+                      : "Kéo để xoay · Cuộn để thu phóng"
                     : view === "tour"
                       ? "Đang tham quan thành phố"
                       : "Theo sát " + id}
@@ -897,7 +908,8 @@ function App() {
             </small>
           </article>
           <footer>
-            Dữ liệu và địa hình giả lập, chỉ dùng để minh họa. Long Ngo phát triển, Giấy phép MIT.
+            Dữ liệu và địa hình giả lập, chỉ dùng để minh họa. Long Ngo phát
+            triển, Giấy phép MIT.
           </footer>
         </aside>
       )}

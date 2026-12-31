@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { TwinOverlayLayers } from "./engines/saigonMonsoonSceneEngine";
 import { flightPhase, roadPhase } from "./engines/missionTime";
 import {
@@ -24,10 +24,37 @@ type XY = [number, number];
 const clamp = (n: number, min: number, max: number) =>
   Math.max(min, Math.min(max, n));
 
+// Port of the supplied heightCol shader, normalized to relative model heights.
+const ramp = [
+  [153, 179, 247],
+  [117, 158, 245],
+  [77, 189, 204],
+  [112, 204, 107],
+  [255, 204, 61],
+  [255, 117, 56],
+  [237, 51, 102],
+];
+function heightColor(y: number, light: number) {
+  const q = clamp(y / 3.2, 0, 5.999),
+    i = Math.floor(q);
+  return (
+    "rgb(" +
+    ramp[i]
+      .map((v, k) => Math.round(light * (v + (ramp[i + 1][k] - v) * (q - i))))
+      .join(",") +
+    ")"
+  );
+}
 // Orthographic camera, with a cached city layer and a transparent moving fleet.
 export function LightCity(props: Props) {
   const base = useRef<HTMLCanvasElement>(null),
     overlay = useRef<HTMLCanvasElement>(null);
+  const [scan, setScan] = useState(false),
+    [split, setSplit] = useState(50);
+  const control = useRef((_: number) => {}),
+    compass = useRef<SVGSVGElement>(null);
+  const mode = useRef({ scan, split });
+  mode.current = { scan, split };
   const live = useRef(props);
   live.current = props;
   useEffect(() => {
@@ -69,7 +96,7 @@ export function LightCity(props: Props) {
     function path(
       c: CanvasRenderingContext2D,
       points: Point[],
-      color: string,
+      color: string | CanvasGradient,
       width = 0,
     ) {
       c.beginPath();
@@ -83,52 +110,101 @@ export function LightCity(props: Props) {
         c.fill();
       }
     }
-    function paintCity({ s, l, sky, view }: Props) {
+    function paintCity({ s, l, sky, view, id }: Props, data = false) {
       const dark = sky === "STORM_MIDNIGHT",
         wet = dark || sky === "MONSOON_SQUALL",
         sunset = sky === "TWILIGHT_CLEAR";
       const gradient = bg.createLinearGradient(0, 0, 0, h);
       gradient.addColorStop(
         0,
-        dark ? "#081126" : wet ? "#304963" : sunset ? "#a6696b" : "#749cb2",
+        data
+          ? "#1c3050"
+          : dark
+            ? "#162842"
+            : wet
+              ? "#5c7484"
+              : sunset
+                ? "#efa47e"
+                : "#b3cbcd",
       );
-      gradient.addColorStop(0.5, dark ? "#102137" : "#294556");
-      gradient.addColorStop(1, "#101f30");
+      gradient.addColorStop(
+        0.54,
+        data
+          ? "#101e32"
+          : dark
+            ? "#0d192c"
+            : wet
+              ? "#354955"
+              : sunset
+                ? "#825e60"
+                : "#698680",
+      );
+      gradient.addColorStop(1, "#172c36");
       bg.fillStyle = gradient;
       bg.fillRect(0, 0, w, h);
       bg.lineJoin = "round";
       bg.lineCap = "round";
-      for (let i = -112; i <= 112; i += 7) {
+      path(bg, s.riverPoints, dark ? "#436083" : "#a9bcb4", scale * 7.35);
+      path(
+        bg,
+        s.riverPoints,
+        dark ? "#06233b" : sunset ? "#725a65" : "#27647a",
+        scale * 6.9,
+      );
+      for (let k = 0; k < 24; k++) {
+        bg.setLineDash([3 + (k % 5), 18 + k * 3]);
         path(
           bg,
-          [
-            { x: i, z: -112 },
-            { x: i, z: 112 },
-          ],
-          "#aacada22",
-          0.7,
-        );
-        path(
-          bg,
-          [
-            { x: -112, z: i },
-            { x: 112, z: i },
-          ],
-          "#aacada22",
-          0.7,
+          s.riverPoints.map((p) => ({ x: p.x + (k - 12) * 0.24, z: p.z })),
+          sunset ? "#ffdfac75" : "#b0eef747",
+          0.8,
         );
       }
-      path(bg, s.riverPoints, "#548598", scale * 7.2);
-      path(bg, s.riverPoints, dark ? "#0a314c" : "#176581", scale * 6.8);
+      bg.setLineDash([]);
       const nodes = new Map(s.nodes.map((n) => [n.id, n]));
       for (const e of s.edges) {
         const pts = [nodes.get(e.from)!, nodes.get(e.to)!];
-        path(bg, pts, "#162636", scale * 0.95);
+        path(bg, pts, dark ? "#203149" : "#a3aa9d", scale * 1.32);
+        path(bg, pts, dark ? "#0b1826" : "#38464a", scale * 1.03);
+        bg.setLineDash([3, 5]);
         path(bg, pts, "#9abcce66", 0.75);
+        bg.setLineDash([]);
       }
       const buildings = [...s.buildings].sort(
         (a, b) => (a.x - b.x) * si + (a.z - b.z) * co,
       );
+      // Project silhouettes on the ground before drawing the facades.
+      for (const b of buildings) {
+        const dx = b.height * (sunset ? -1 : 0.52),
+          dz = b.height * 0.29,
+          a = b.width / 2,
+          d = b.depth / 2;
+        const left = b.x - Math.sign(dx) * a,
+          right = b.x + Math.sign(dx) * a;
+        path(
+          bg,
+          [
+            { x: left, z: b.z - d },
+            { x: right, z: b.z - d },
+            { x: right + dx, z: b.z - d + dz },
+            { x: right + dx, z: b.z + d + dz },
+            { x: left + dx, z: b.z + d + dz },
+            { x: left, z: b.z + d },
+          ],
+          wet ? "#05172328" : "#08182650",
+        );
+        if (!data && view === "all") {
+          const [tx, ty] = project({ x: b.x - a - 0.44, z: b.z + d });
+          bg.fillStyle = dark ? "#143436" : "#355c4d";
+          bg.beginPath();
+          bg.arc(tx, ty, 0.49 * scale, 0, 7);
+          bg.fill();
+          bg.fillStyle = dark ? "#285050" : sunset ? "#b28e56" : "#73965e";
+          bg.beginPath();
+          bg.arc(tx - 0.1 * scale, ty - 0.19 * scale, 0.36 * scale, 0, 7);
+          bg.fill();
+        }
+      }
       for (const b of buildings) {
         const x = b.x,
           z = b.z,
@@ -156,22 +232,45 @@ export function LightCity(props: Props) {
           const j = (i + 1) % 4;
           if ([-co, si, co, -si][i] <= 0) continue;
           const wall = [corners[i], corners[j], roof[j], roof[i]];
-          path(
-            bg,
-            wall,
-            i % 2
-              ? dark
-                ? "#11233b"
-                : "#2b485f"
-              : dark
-                ? "#1b3851"
-                : sunset
-                  ? "#996a61"
-                  : "#52768a",
+          const shade = i % 2 === 1;
+          const glass = bg.createLinearGradient(
+            0,
+            pz - high * scale * rise,
+            0,
+            pz,
           );
+          glass.addColorStop(
+            0,
+            dark
+              ? shade
+                ? "#162c49"
+                : "#274869"
+              : sunset
+                ? shade
+                  ? "#654c64"
+                  : "#f5bb8b"
+                : wet
+                  ? shade
+                    ? "#344552"
+                    : "#8599a2"
+                  : shade
+                    ? "#557181"
+                    : tower
+                      ? "#a8dfed"
+                      : "#e4dbbf",
+          );
+          glass.addColorStop(
+            1,
+            dark ? "#07172a" : shade ? "#203347" : "#456171",
+          );
+          path(bg, wall, data ? heightColor(high, shade ? 0.58 : 0.84) : glass);
           // Batch facade lines and omit subpixel detail on distant blocks.
           if (!tower && (scale < 7 || high < 3 || view !== "all")) continue;
-          const step = tower ? 0.85 : 1.8;
+          const step = tower ? 0.47 : 0.84;
+          bg.setLineDash([
+            Math.max(1, scale * 0.22),
+            Math.max(1, scale * 0.075),
+          ]);
           const [ax, ay] = project(corners[i]),
             [bx, by] = project(corners[j]);
           bg.beginPath();
@@ -180,19 +279,56 @@ export function LightCity(props: Props) {
             bg.moveTo(ax, ay - dy);
             bg.lineTo(bx, by - dy);
           }
-          bg.strokeStyle = tower
-            ? "#ffd998a6"
+          bg.lineWidth = Math.min(3, scale * 0.16);
+          bg.strokeStyle = data
+            ? "#10294633"
             : dark
-              ? "#ffc48780"
-              : "#a0d1dd50";
-          bg.lineWidth = 0.9;
+              ? "#ffd681a6"
+              : shade
+                ? "#add7e85c"
+                : "#20395180";
           bg.stroke();
+          bg.setLineDash([]);
+          if (tower) {
+            bg.beginPath();
+            for (let k = 1; k < 9; k++) {
+              const u = ax + ((bx - ax) * k) / 9,
+                v = ay + ((by - ay) * k) / 9;
+              bg.moveTo(u, v);
+              bg.lineTo(u, v - high * scale * rise);
+            }
+            bg.strokeStyle = "#e4f8ff66";
+            bg.lineWidth = 0.8;
+            bg.stroke();
+          }
         }
         path(
           bg,
           roof,
-          tower ? "#9fd8df" : dark ? "#36516c" : sunset ? "#e7ae88" : "#86a8b4",
+          data
+            ? heightColor(high, 1)
+            : tower
+              ? "#9fd8df"
+              : dark
+                ? "#36516c"
+                : sunset
+                  ? "#e7ae88"
+                  : wet
+                    ? "#9aabb5"
+                    : "#d0cebd",
         );
+        if (scale > 6) {
+          path(bg, [...roof, roof[0]], "#ffffff61", 0.8);
+          path(
+            bg,
+            roof.map((r) => ({
+              x: x + (r.x - x) * 0.48,
+              z: z + (r.z - z) * 0.48,
+              y: high + 0.05,
+            })),
+            "#21394b55",
+          );
+        }
         if (b.landmarkKind === "LANDMARK_81")
           path(
             bg,
@@ -203,6 +339,16 @@ export function LightCity(props: Props) {
             "#e6faff",
             2,
           );
+      }
+      if (!data) {
+        const haze = bg.createLinearGradient(0, 0, 0, h * 0.52);
+        haze.addColorStop(
+          0,
+          dark ? "#263c6a80" : sunset ? "#ffbd9188" : "#dde9ed88",
+        );
+        haze.addColorStop(1, "#dde9ed00");
+        bg.fillStyle = haze;
+        bg.fillRect(0, 0, w, h * 0.52);
       }
       function area(p: PointXZ, r: number, color: string) {
         const [x, y] = project(p);
@@ -224,10 +370,14 @@ export function LightCity(props: Props) {
             z.kind === "FLOOD_ZONE" ? "#3cafff" : "#ff9753",
           );
       if (l.cvrpRoutes) {
-        for (const v of s.vans) path(bg, v.waypointsXZ, v.color, 1.8);
+        for (const v of s.vans) {
+          path(bg, v.waypointsXZ, "#071c2bbf", 4);
+          path(bg, v.waypointsXZ, v.color, v.vehicleId === id ? 3 : 1.8);
+        }
         for (const d of s.drones) {
-          bg.setLineDash([4, 5]);
-          path(bg, d.sampledArc3D, d.color, 2.5);
+          path(bg, d.sampledArc3D, "#071c2b99", 4);
+          bg.setLineDash([6, 4]);
+          path(bg, d.sampledArc3D, d.color, d.droneId === id ? 3.5 : 2.3);
           bg.setLineDash([]);
         }
       }
@@ -245,7 +395,22 @@ export function LightCity(props: Props) {
         bg.stroke();
       }
     }
+    let priorMode = mode.current;
+    control.current = (factor) => {
+      if (factor === 0) {
+        yaw = 0;
+        pitch = 0.85;
+        zoom = 1;
+      } else zoom = clamp(zoom * factor, 0.55, 3);
+      dirty = true;
+    };
     function draw(t: number) {
+      if (
+        priorMode.scan !== mode.current.scan ||
+        priorMode.split !== mode.current.split
+      )
+        dirty = true;
+      priorMode = mode.current;
       const p = live.current,
         seconds = p.clock.current;
       if (previous.reset !== p.reset || previous.view !== p.view) {
@@ -297,7 +462,17 @@ export function LightCity(props: Props) {
           cx += w / 2 - x;
           cy += h / 2 - y;
         }
+        if (compass.current)
+          compass.current.style.transform = "rotate(" + yaw + "rad)";
         paintCity(p);
+        if (priorMode.scan) {
+          bg.save();
+          bg.beginPath();
+          bg.rect(0, 0, (w * priorMode.split) / 100, h);
+          bg.clip();
+          paintCity(p, true);
+          bg.restore();
+        }
         dirty = false;
       }
       fg.clearRect(0, 0, w, h);
@@ -354,7 +529,12 @@ export function LightCity(props: Props) {
           top += 19;
         labels.push([left, top]);
         fg.fillStyle = selected ? "#73f5d1" : "#061725eb";
-        fg.fillRect(left - 31, top - 9, 62, 17);
+        fg.beginPath();
+        fg.roundRect(left - 31, top - 9, 62, 17, 5);
+        fg.fill();
+        fg.strokeStyle = u.color;
+        fg.lineWidth = 1;
+        fg.stroke();
         fg.fillStyle = selected ? "#102f34" : "white";
         fg.fillText(u.id, left, top + 3);
         targets.push({ id: u.id, pt: [left, top] });
@@ -420,7 +600,7 @@ export function LightCity(props: Props) {
       live.current.ground(co * u + si * v, co * v - si * u);
     };
     canvas.onwheel = (e) => {
-      if (e.ctrlKey) {
+      if (e.ctrlKey || (e.deltaMode === 0 && !e.shiftKey)) {
         e.preventDefault();
         zoom = clamp(zoom * Math.exp(-e.deltaY * 0.001), 0.55, 3);
         dirty = true;
@@ -442,6 +622,52 @@ export function LightCity(props: Props) {
     <div className="stage light">
       <canvas ref={base} aria-hidden="true" />
       <canvas ref={overlay} aria-label="Mô hình 3D nhẹ của đội vận tải" />
+      {scan && (
+        <>
+          <div className="scanLine" style={{ left: split + "%" }}>
+            <b>‹ ›</b>
+          </div>
+          <input
+            className="splitRange"
+            type="range"
+            aria-label="Vạch quét chiều cao"
+            min="0"
+            max="100"
+            value={split}
+            onChange={(e) => setSplit(+e.target.value)}
+          />
+          <div className="scaleKey">
+            Thấp <i /> Cao · tương đối
+          </div>
+        </>
+      )}
+      <div className="orbit">
+        <button
+          title="Đặt hướng Bắc"
+          aria-label="Đặt hướng Bắc"
+          disabled={props.view === "tour"}
+          onClick={() => control.current(0)}
+        >
+          <svg ref={compass} viewBox="0 0 24 24">
+            <path fill="#64ebce" d="M12 0 21 21 12 16Z" />
+            <path fill="white" d="M12 0 3 21 12 16Z" />
+          </svg>
+        </button>
+        <button aria-label="Phóng to" onClick={() => control.current(1.25)}>
+          +
+        </button>
+        <button aria-label="Thu nhỏ" onClick={() => control.current(0.8)}>
+          −
+        </button>
+        <button
+          aria-pressed={scan}
+          className={scan ? "on" : ""}
+          title="So sánh chiều cao tương đối"
+          onClick={() => setScan(!scan)}
+        >
+          Quét
+        </button>
+      </div>
     </div>
   );
 }

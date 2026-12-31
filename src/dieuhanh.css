@@ -502,3 +502,192 @@ footer {
 .light canvas:active {
   cursor: grabbing;
 }
+
+section {
+  container-type: inline-size;
+}
+.stage.light:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 90px #04152466;
+  background: linear-gradient(
+    180deg,
+    #07162677,
+    transparent 18%,
+    transparent 75%,
+    #08152077
+  );
+}
+.orbit {
+  position: absolute;
+  right: 16px;
+  top: 48%;
+  transform: translateY(-50%);
+  display: grid;
+  gap: 5px;
+  z-index: 1;
+}
+.orbit button {
+  padding: 0;
+  width: 44px;
+  height: 42px;
+  font-size: 21px;
+  box-shadow: 0 3px 10px #03172838;
+}
+.orbit button:last-child {
+  font-size: 12px;
+}
+.orbit svg {
+  width: 23px;
+  height: 23px;
+}
+.scanLine {
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #eeffff;
+  box-shadow: 0 0 9px #75fff8;
+}
+.scanLine b {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 40px;
+  line-height: 36px;
+  text-align: center;
+  border-radius: 50%;
+  background: #0b202e;
+  border: 2px solid white;
+  font-size: 19px;
+}
+.splitRange {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 40px;
+  opacity: 0;
+  width: calc(100% + 40px);
+  left: -20px;
+  cursor: ew-resize;
+  margin: 0;
+  appearance: none;
+  touch-action: none;
+  background: transparent;
+}
+.splitRange::-webkit-slider-thumb {
+  appearance: none;
+  width: 40px;
+  height: 40px;
+}
+.splitRange:focus-visible {
+  opacity: 0.3;
+}
+.scaleKey {
+  position: absolute;
+  left: 17px;
+  top: 68px;
+  background: #081929e6;
+  padding: 8px 12px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.scaleKey i {
+  display: inline-block;
+  width: 92px;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(
+    90deg,
+    #99b3f7,
+    #759ef5,
+    #4dbdcc,
+    #70cc6b,
+    #ffcc3d,
+    #ff7538,
+    #ed3366
+  );
+}
+.status.paused {
+  color: #ffc68b;
+}
+.toolbar > *,
+.transport,
+.popup,
+.orbit button {
+  backdrop-filter: blur(14px);
+  box-shadow: 0 3px 14px #02162438;
+}
+aside:not(.monitor) {
+  background: linear-gradient(155deg, #112637, #091420 58%);
+  padding: 19px;
+}
+aside:not(.monitor) article {
+  background: #0e2030;
+  border: 1px solid #294053;
+  padding: 14px;
+  border-radius: 16px;
+  margin: 16px 0;
+}
+.fleet button.on {
+  box-shadow: inset 0 -2px var(--mint);
+}
+.metrics strong {
+  letter-spacing: -0.5px;
+}
+@container (max-width: 560px) {
+  .toolbar {
+    gap: 4px;
+    left: 5px;
+    right: 5px;
+    justify-content: center;
+    top: 9px;
+  }
+  .toolbar button,
+  .toolbar label,
+  .toolbar select {
+    padding: 0 5px;
+    font-size: 12px;
+    gap: 0;
+  }
+  .toolbar svg,
+  .transport span {
+    display: none;
+  }
+  .transport button {
+    padding: 0 6px;
+  }
+  .orbit {
+    right: 7px;
+  }
+  .orbit button {
+    width: 38px;
+    min-height: 33px;
+    height: 34px;
+  }
+  .scaleKey {
+    top: 54px;
+    left: 9px;
+  }
+}
+@container (max-width: 390px) {
+  .toolbar button,
+  .toolbar label,
+  .toolbar select {
+    padding: 0 3px;
+    font-size: 11px;
+  }
+  .toolbar .group {
+    gap: 1px;
+  }
+  .transport strong {
+    margin: 0 2px;
+  }
+}
+.splitRange {pointer-events:none}
+.splitRange::-webkit-slider-thumb {pointer-events:auto}
+.splitRange::-moz-range-thumb {pointer-events:auto;width:40px;height:40px}

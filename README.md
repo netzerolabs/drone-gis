@@ -1,6 +1,12 @@
 # Drone GIS · Điều hành vận tải lạnh tại TP.HCM
 
-Trang mặc định bằng tiếng Việt dùng mô hình đô thị và bộ tính tuyến của [FleetPulse GIS](https://github.com/tvt987/fleetpulse-gis). Ba máy bay không người lái và bốn xe lạnh di chuyển trên cùng một đồng hồ ở cả hai chế độ xem. Các tuyến, địa hình, tọa độ, pin và chỉ số vận hành đều là dữ liệu mô phỏng. Không sử dụng để dẫn đường hoặc điều khiển phương tiện thật.
+Trang mặc định bằng tiếng Việt dùng mô hình đô thị và bộ tính tuyến của [FleetPulse GIS](https://github.com/tvt987/fleetpulse-gis). Ba máy bay không người lái và bốn xe lạnh di chuyển trên cùng một đồng hồ ở mọi chế độ xem. Các tuyến, địa hình, tọa độ, pin và chỉ số vận hành đều là dữ liệu mô phỏng. Không sử dụng để dẫn đường hoặc điều khiển phương tiện thật.
+
+## Bản đồ TP.HCM
+
+Trang mở ở chế độ **3D**. Kéo để xoay và nghiêng, dùng nút +/− để đổi tỷ lệ, bấm kim la bàn để đặt hướng Bắc. Chọn **Quét** rồi kéo nút tròn hoặc dùng phím mũi tên trên thanh trượt. Nửa trái tô màu theo chiều cao tương đối của các khối nhà, nửa phải giữ ánh sáng theo thời tiết. Cả hai nửa dùng cùng một thời điểm mô phỏng. Chọn **HD** để mở cảnh WebGL 2 chi tiết, **2D** để xem sơ đồ tuyến.
+
+Chế độ Quét trong `src/LightCity.tsx` chuyển bảng màu GLSL `heightCol` và cách chia khung nhìn từ bản đồ 3D TP.HCM do người dùng cung cấp sang Canvas. Bản lưu thiếu `worker.js`, `city.json` và `names.json`. Cảnh dùng hình học giả lập của FleetPulse, không thể hiện chiều cao đo đạc hay khoảng cách an toàn bay.
 
 ## Chạy trang
 
