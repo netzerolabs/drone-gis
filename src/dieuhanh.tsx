@@ -187,6 +187,7 @@ const Base = memo(function Base({ s, l }: { s: UrbanTwinState; l: Layers }) {
 
 function App() {
   const [dashboard, showDashboard] = useState(location.hash === "#dashboard");
+  const [realCity, showRealCity] = useState(false);
   useEffect(() => {
     const sync = () => showDashboard(location.hash === "#dashboard");
     window.addEventListener("hashchange", sync);
@@ -433,6 +434,27 @@ function App() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
+  function openRealCity() {
+    // Keep the synthetic simulation state, but release its renderers while
+    // displaying the original city dataset. Its coordinate frame is independent.
+    play(false);
+    lightMode();
+    showRealCity(true);
+  }
+  if (realCity) {
+    return (
+      <main className="city-source">
+        <header>
+          <div className="brand"><DroneIcon /> Drone GIS</div>
+          <strong>TP.HCM · Bản đồ 3D gốc</strong>
+          <button onClick={() => { showRealCity(false); location.hash = "#mo-phong"; }}>Mô phỏng</button>
+          <button onClick={() => { showRealCity(false); location.hash = "#dashboard"; }}>Dashboard</button>
+        </header>
+        <div className="city-source-note">176.831 khối nhà · 15 công trình nổi bật · Dữ liệu tham chiếu, không đồng nhất hệ tọa độ tuyến mô phỏng. Mô phỏng đang tạm dừng.</div>
+        <iframe title="Bản đồ 3D TP.HCM gốc" src="./city3d/index.html" />
+      </main>
+    );
+  }
   return (
     <main className={dashboard ? "overview" : ""}>
       <header>
@@ -564,6 +586,7 @@ function App() {
             >
               HD
             </button>
+            <button onClick={openRealCity} title="Mở bản đồ dữ liệu gốc TP.HCM">3D gốc</button>
           </div>
           {!map && (
             <label>

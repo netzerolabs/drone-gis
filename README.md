@@ -6,7 +6,11 @@ Trang mặc định bằng tiếng Việt dùng mô hình đô thị và bộ t�
 
 Trang mở ở chế độ **3D**. Kéo để xoay và nghiêng, dùng nút +/− để đổi tỷ lệ, bấm kim la bàn để đặt hướng Bắc. Chọn **Quét** rồi kéo nút tròn hoặc dùng phím mũi tên trên thanh trượt. Nửa trái tô màu theo chiều cao tương đối của các khối nhà, nửa phải giữ ánh sáng theo thời tiết. Cả hai nửa dùng cùng một thời điểm mô phỏng. Chọn **HD** để mở cảnh WebGL 2 chi tiết, **2D** để xem sơ đồ tuyến.
 
-Chế độ Quét trong `src/LightCity.tsx` chuyển bảng màu GLSL `heightCol` và cách chia khung nhìn từ bản đồ 3D TP.HCM do người dùng cung cấp sang Canvas. Bản lưu thiếu `worker.js`, `city.json` và `names.json`. Cảnh dùng hình học giả lập của FleetPulse, không thể hiện chiều cao đo đạc hay khoảng cách an toàn bay.
+Chế độ Quét trong `src/LightCity.tsx` chuyển bảng màu GLSL `heightCol` và cách chia khung nhìn từ bản đồ 3D TP.HCM do người dùng cung cấp sang Canvas. Cảnh mô phỏng dùng hình học giả lập của FleetPulse, không thể hiện chiều cao đo đạc hay khoảng cách an toàn bay.
+
+Chọn **3D gốc** trên thanh công cụ để mở trình xem dữ liệu gốc được phục hồi từ bản đồ đã cung cấp. Các tệp `public/city3d/worker.js`, `city.json`, `names.json` được giữ nguyên theo nguồn gốc, tải theo yêu cầu; Web Worker giải nén và tạo hình học riêng với luồng giao diện. Bản đồ gốc có 176.831 bản ghi khối nhà (trường H và tổng các ô cnt), 15 công trình nổi bật, 1.937 tên; nhãn cũ ghi 176.272 nên không phản ánh số bản ghi thực tế. Dữ liệu bao phủ khoảng 94 km². Có 10 chế độ đồ họa, tìm kiếm địa danh, quét độ cao, dựng lại thành phố và phim không âm thanh. Mở trực tiếp: [Bản đồ 3D gốc](https://netzerolabs.github.io/drone-gis/city3d/).
+
+Cảnh 3D gốc là lớp tham chiếu trực quan độc lập: không chồng các tọa độ tuyến giả lập lên hệ tọa độ thực. Khi vào cảnh, đồng hồ mô phỏng được tạm dừng; quay về Mô phỏng hoặc Dashboard giữ nguyên trạng thái và giải phóng trình xem WebGL. Nguồn dữ liệu: [OpenStreetMap](https://www.openstreetmap.org/copyright), [Overture Maps](https://overturemaps.org/), [Google Open Buildings 2.5D Temporal](https://sites.research.google/gr/open-buildings/temporal/). Chiều cao đa số là ước tính. Không dùng để dẫn đường, điều khiển drone thực hoặc đo đạc.
 
 ## Chạy trang
 
