@@ -163,3 +163,5 @@ dotnet run --project backend/src/FleetPulse.Api/FleetPulse.Api.csproj
 ---
 
 Built by **Truong Van Tinh** — Principal Solution Architect & Full-Stack Engineer ([github.com/tvt987](https://github.com/tvt987))
+
+Long Ngo phát triển, Giấy phép MIT.

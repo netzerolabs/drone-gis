@@ -240,6 +240,7 @@ export function BangDieuKhien({ s, time, id, choose, seek, stopName }: Props) {
         Mô phỏng theo phương án hiện tại. Nhật ký được tính lại khi đổi tuyến
         hoặc tua thời gian. Mỗi lượt đi chở một kiện đông lạnh 1,5 kg hoặc hàng
         mát 0,8 kg. Pin ước tính theo quãng đường và được thay tại bãi.
+        <div>Long Ngo phát triển, Giấy phép MIT.</div>
       </footer>
     </aside>
   );
