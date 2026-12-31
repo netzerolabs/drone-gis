@@ -3,7 +3,7 @@ import { BangDieuKhien } from "./BangDieuKhien";
 import { flightStats } from "./engines/flightStats";
 import { useState, useRef, useEffect, memo } from "react";
 import { createRoot } from "react-dom/client";
-import { SaigonMonsoonSceneController as Scene } from "./engines/saigonMonsoonSceneEngine";
+import type { SaigonMonsoonSceneController as Scene } from "./engines/saigonMonsoonSceneEngine";
 import type { ProjectedCalloutPin } from "./graphics";
 import {
   createInitialUrbanTwin,
@@ -199,7 +199,9 @@ function App() {
 
   const [s, set] = useState(createInitialUrbanTwin),
     [id, pick] = useState("DRN-01"),
-    [map, showMap] = useState(false),
+    [map, showMap] = useState(true),
+    [loading, setLoading] = useState(false),
+    [sceneType, setSceneType] = useState<typeof Scene | null>(null),
     [fail, error] = useState(false);
   const [run, play] = useState(true),
     [rate, speed] = useState(10),
@@ -219,6 +221,28 @@ function App() {
   const host = useRef<HTMLDivElement>(null),
     scene = useRef<Scene | null>(null),
     clock = useRef(0);
+  const request = useRef(0);
+  async function open3D() {
+    look("all");
+    if (scene.current) {
+      showMap(false);
+      return;
+    }
+    const ticket = ++request.current;
+    setLoading(true);
+    error(false);
+    try {
+      const mod = await import("./engines/saigonMonsoonSceneEngine");
+      if (ticket !== request.current) return;
+      setSceneType(() => mod.SaigonMonsoonSceneController);
+      showMap(false);
+    } catch {
+      if (ticket === request.current) {
+        setLoading(false);
+        report("Không tải được cảnh 3D. Bạn vẫn có thể dùng bản đồ 2D.");
+      }
+    }
+  }
   const handlers = useRef({ ground, choose });
   handlers.current = { ground, choose };
   function choose(key: string) {
@@ -252,10 +276,10 @@ function App() {
     }
   }, [notice, s]);
   useEffect(() => {
-    if (fail) return;
+    if (!sceneType || fail) return;
     const el = host.current!;
     try {
-      const c = new Scene(el, s, {
+      const c = new sceneType(el, s, {
         onUnitPicked: (_, key) => handlers.current.choose(key),
         onGroundClicked: (x, z) => handlers.current.ground(x, z),
         onHoverChanged: (key) => (el.style.cursor = key ? "pointer" : "grab"),
@@ -265,6 +289,7 @@ function App() {
         onTelemetryTick: (p) => project(p.calloutPins),
       });
       scene.current = c;
+      setLoading(false);
       c.syncMissionTime(() => clock.current);
       const lost = () => {
         error(true);
@@ -279,11 +304,13 @@ function App() {
         el.replaceChildren();
       };
     } catch (e) {
-      console.error(e);
+      console.warn("Không khởi tạo được WebGL 2", e);
+      setLoading(false);
+      el.replaceChildren();
       error(true);
       showMap(true);
     }
-  }, [fail]);
+  }, [fail, sceneType]);
   useEffect(() => {
     if (!run) {
       tick(clock.current);
@@ -295,7 +322,7 @@ function App() {
     function next(now: number) {
       clock.current += Math.max(0, (now - last) / 1000) * rate;
       last = now;
-      if (now - draw > (map ? 50 : 180)) {
+      if (now - draw > (map ? 100 : 180)) {
         tick(clock.current);
         draw = now;
       }
@@ -306,16 +333,16 @@ function App() {
   }, [run, rate, map]);
   useEffect(() => {
     scene.current?.updateTwinState(s);
-  }, [s]);
+  }, [s, sceneType]);
   useEffect(() => {
     scene.current?.setOverlays(l);
-  }, [l, s]);
+  }, [l, s, sceneType]);
   useEffect(() => {
     scene.current?.setWeatherPreset(sky);
-  }, [sky]);
+  }, [sky, sceneType]);
   useEffect(() => {
     scene.current?.setSimulationMotion(run, rate);
-  }, [run, rate, map]);
+  }, [run, rate, map, sceneType]);
   const air = s.drones.find((d) => d.droneId === id),
     van = s.vans.find((v) => v.vehicleId === id);
   useEffect(() => {
@@ -482,18 +509,17 @@ function App() {
         <div className="toolbar">
           <div className="group">
             <button
-              disabled={fail}
+              disabled={loading || fail}
               className={!map ? "on" : ""}
-              onClick={() => {
-                showMap(false);
-                look("all");
-              }}
+              onClick={open3D}
             >
-              3D
+              {loading ? "Đang tải…" : "3D"}
             </button>
             <button
               className={map ? "on" : ""}
               onClick={() => {
+                request.current++;
+                setLoading(false);
                 showMap(true);
                 look("all");
               }}
@@ -611,15 +637,17 @@ function App() {
         )}
         <div className="bottom">
           <div className="caption">
-            {fail
-              ? "Thiết bị không hỗ trợ WebGL 2 · Sơ đồ 2D"
-              : map
-                ? "Sơ đồ mô phỏng · Bắc ở trên"
-                : view === "all"
-                  ? "Kéo để xoay · Ctrl + cuộn để thu phóng"
-                  : view === "tour"
-                    ? "Đang tham quan thành phố"
-                    : "Theo sát " + id}
+            {loading
+              ? "Đang mở cảnh 3D · Chọn 2D để hủy"
+              : fail
+                ? "Không mở được WebGL 2 · Đang dùng sơ đồ 2D"
+                : map
+                  ? "Sơ đồ mô phỏng · Bắc ở trên"
+                  : view === "all"
+                    ? "Kéo để xoay · Ctrl + cuộn để thu phóng"
+                    : view === "tour"
+                      ? "Đang tham quan thành phố"
+                      : "Theo sát " + id}
           </div>
           <div className="transport">
             <button

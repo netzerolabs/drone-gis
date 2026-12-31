@@ -900,7 +900,9 @@ export class SaigonMonsoonSceneController {
       scene: this.scene,
       camera: this.camera,
       hasRaycast: true,
-      enablePostBloomOnHighGpu: true,
+      enablePostBloomOnHighGpu: false,
+      swiftshaderMaxDpr: 0.5,
+      antialias: false,
       bloomOptions: { strength: 0.24, radius: 0.42, threshold: 1.08 },
       preserveDrawingBuffer: false,
     });

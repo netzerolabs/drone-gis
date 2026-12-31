@@ -34,6 +34,8 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          // Keep the dynamic import helper out of the WebGL bundle.
+          if (id.includes('vite/preload-helper')) return 'preload-helper';
           if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
             return 'vendor-react';
           }

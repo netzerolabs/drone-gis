@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages
+  group: drone-gis-vite
   cancel-in-progress: false
 
 jobs:
@@ -34,11 +34,25 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # A repository configured for branch publishing can also run GitHub's
+      # built-in Pages job. Publish the compiled site last for the same SHA.
+      - name: Chờ bản xuất tự động từ nhánh nếu có
+        env:
+          GH_TOKEN: ${{ github.token }}
+        timeout-minutes: 8
+        run: |
+          while true; do
+            pending=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA" \
+              --jq '[.workflow_runs[] | select(.path == "dynamic/pages/pages-build-deployment" and .status != "completed")] | length')
+            if [ "$pending" = "0" ]; then break; fi
+            sleep 5
+          done
       - id: deployment
         uses: actions/deploy-pages@v4

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
+      content="default-src 'self'; script-src 'self' 'sha256-CVoy3B7ANt/sbdtz4/Ibuv74GoHRbtvYruXafVMGp1E='; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
     />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>Drone GIS · Điều hành vận tải lạnh tại TP.HCM</title>
@@ -14,9 +14,37 @@
       content="Mô phỏng tuyến bay, xe lạnh và điều phối giao hàng tại Thành phố Hồ Chí Minh."
     />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <style>
+      body { margin:0;background:#09131e;color:#eef5ff }
+      #boot { display:grid;justify-items:center;align-content:center;height:100dvh;font:16px system-ui }
+      #boot strong { font-size:24px }
+      #boot a { color:#54ebc6 }
+    </style>
   </head>
   <body class="bg-[#071122] text-[#F8FAFC] antialiased selection:bg-[#0D9488]/30 selection:text-[#F8FAFC]">
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot" role="status">
+        <strong>Drone GIS</strong>
+        <p>Đang tải bản đồ và bảng điều khiển…</p>
+        <noscript>Hãy bật JavaScript để sử dụng mô phỏng.</noscript>
+        <a href="?reload=1">Tải lại trang</a>
+      </div>
+    </div>
+    <script>(() => {
+      const boot = document.getElementById('boot');
+      const link = boot.querySelector('a');
+      const next = new URL(location.href);
+      next.searchParams.set('reload', Date.now());
+      link.href = next.href;
+      function delayed() {
+        if (!boot.isConnected) return;
+        boot.querySelector('p').textContent = 'Tải bản đồ chậm hoặc phiên bản đang cập nhật. Hãy thử tải lại.';
+      }
+      window.setTimeout(delayed, 12000);
+      window.addEventListener('error', event => {
+        if (event.target instanceof HTMLScriptElement || event instanceof ErrorEvent) delayed();
+      }, true);
+    })();</script>
     <script type="module" src="/src/dieuhanh.tsx"></script>
   </body>
 </html>
