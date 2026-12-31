@@ -1,0 +1,261 @@
+header nav {
+  display: flex;
+  margin-left: 16px;
+  gap: 4px;
+}
+nav a {
+  color: #adbed0;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 13px;
+  border-radius: 7px;
+  padding: 9px 13px;
+}
+nav a[aria-current],
+nav a:hover {
+  background: #143838;
+  color: var(--mint);
+}
+main.overview {
+  grid-template-columns: minmax(0, 1fr) clamp(490px, 43vw, 740px);
+}
+.monitor {
+  padding: 19px 22px 32px;
+}
+.monitor h2 {
+  margin: 16px 0 12px;
+}
+.monitor .heading > strong {
+  font: 600 18px monospace;
+  color: var(--mint);
+}
+.totals,
+.facts,
+.vehicles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+.totals {
+  margin: 14px 0;
+}
+.totals > div,
+.monitor .vehicles button {
+  background: #112433;
+  border: 1px solid #203749;
+  padding: 9px 11px;
+  border-radius: 9px;
+}
+.totals b,
+.facts b,
+.flightChart small {
+  display: block;
+}
+.totals b {
+  font-size: 23px;
+}
+.totals > div:nth-child(3) b,
+.evt b {
+  color: var(--mint);
+}
+.totals > div:last-child b {
+  color: #ffbd76;
+}
+.scrub,
+.flightChart,
+.monitor h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.scrub input {
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+}
+.scrub button,
+.monitor .heading button {
+  font-size: 12px;
+  min-height: 28px;
+  padding: 0 9px;
+}
+.line {
+  display: grid;
+  grid-template-columns: 1.1fr 1.8fr 0.7fr 0.8fr 0.85fr;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+.line.labels {
+  color: #a6bbcd;
+  background: #112333;
+}
+button.line {
+  font-weight: 400;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.line.selected,
+.monitor .vehicles button.on {
+  background: #163638;
+  color: #7bfadc;
+}
+.line i,
+.line em {
+  display: block;
+  height: 4px;
+  border-radius: 4px;
+  background: #34495a;
+  margin-top: 5px;
+}
+.matrix {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.monitor h3 svg {
+  width: 22px;
+  height: 22px;
+  color: var(--mint);
+}
+.monitor article {
+  margin-top: 12px;
+  padding: 13px 16px;
+}
+.monitor .route {
+  margin-top: 5px;
+  color: #bed5e8;
+}
+.flightChart {
+  margin: 8px 0 10px;
+}
+.flightChart svg {
+  flex: 1;
+  min-width: 0;
+  height: 58px;
+  overflow: visible;
+}
+.flightChart > div {
+  min-width: 85px;
+  text-align: right;
+}
+.flightChart strong {
+  font-size: 19px;
+}
+.facts {
+  margin-bottom: 8px;
+}
+.facts b {
+  font-size: 14px;
+}
+.monitor .vehicles button {
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 2px;
+}
+.evt {
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 12px;
+  font-size: 12px;
+  padding: 8px 0;
+}
+.evt time {
+  color: #a6bbcd;
+}
+.evt b {
+  white-space: nowrap;
+}
+@media (max-width: 1120px) {
+  .overview .transport span,
+  .overview .toolbar svg,
+  .place {
+    display: none;
+  }
+  .overview .toolbar {
+    gap: 4px;
+    left: 7px;
+  }
+  .overview .toolbar button,
+  .overview .toolbar label {
+    padding: 0 6px;
+  }
+}
+@media (max-width: 925px) {
+  main.overview {
+    display: block;
+    height: auto;
+  }
+  .overview section {
+    height: 55dvh;
+    min-height: 385px;
+  }
+  .monitor {
+    overflow: visible;
+  }
+  .overview .toolbar {
+    justify-content: center;
+    right: 7px;
+  }
+}
+@media (max-width: 660px) {
+  main header {
+    height: 86px;
+    flex-wrap: wrap;
+    gap: 0 6px;
+    padding: 4px 12px;
+  }
+  header nav {
+    order: 4;
+    width: 100%;
+    margin: 0;
+  }
+  nav a {
+    flex: 1;
+    text-align: center;
+    padding: 6px;
+  }
+  .monitor {
+    padding: 13px 10px;
+  }
+  .line {
+    font-size: 11px;
+    gap: 2px;
+    padding: 8px 4px;
+  }
+  .totals > div {
+    padding: 6px;
+  }
+  .totals small,
+  .facts small,
+  .monitor .heading small,
+  .vehicles small {
+    font-size: 10px;
+  }
+  .facts b,
+  .vehicles button {
+    font-size: 12px;
+  }
+  .monitor article {
+    padding: 10px;
+  }
+  .evt {
+    gap: 6px;
+  }
+  .monitor h2 {
+    font-size: 11px;
+  }
+  .overview .toolbar {
+    left: 2px;
+    right: 2px;
+    gap: 2px;
+  }
+  .overview .toolbar button,
+  .overview .toolbar label {
+    padding: 0 4px;
+  }
+}

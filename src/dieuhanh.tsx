@@ -1,3 +1,6 @@
+import "./dieuhanh.css";
+import { BangDieuKhien } from "./BangDieuKhien";
+import { flightStats } from "./engines/flightStats";
 import { useState, useRef, useEffect, memo } from "react";
 import { createRoot } from "react-dom/client";
 import { SaigonMonsoonSceneController as Scene } from "./engines/saigonMonsoonSceneEngine";
@@ -30,7 +33,6 @@ import {
   SunIcon,
   DownloadIcon,
 } from "./components/Icons";
-import "./dieuhanh.css";
 
 const names = [
   "Kho lạnh Bến Thành",
@@ -183,6 +185,18 @@ const Base = memo(function Base({ s, l }: { s: UrbanTwinState; l: Layers }) {
 });
 
 function App() {
+  const [dashboard, showDashboard] = useState(location.hash === "#dashboard");
+  useEffect(() => {
+    const sync = () => showDashboard(location.hash === "#dashboard");
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  function seek(t: number) {
+    clock.current = t;
+    tick(t);
+    play(false);
+  }
+
   const [s, set] = useState(createInitialUrbanTwin),
     [id, pick] = useState("DRN-01"),
     [map, showMap] = useState(false),
@@ -279,7 +293,7 @@ function App() {
       frame = 0,
       draw = 0;
     function next(now: number) {
-      clock.current += Math.max(0, Math.min(0.5, (now - last) / 1000)) * rate;
+      clock.current += Math.max(0, (now - last) / 1000) * rate;
       last = now;
       if (now - draw > (map ? 50 : 180)) {
         tick(clock.current);
@@ -381,13 +395,21 @@ function App() {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   return (
-    <main>
+    <main className={dashboard ? "overview" : ""}>
       <header>
         <div className="brand">
           <DroneIcon />
           Drone GIS
         </div>
         <span className="place">TP. Hồ Chí Minh</span>
+        <nav>
+          <a href="#mo-phong" aria-current={!dashboard ? "page" : undefined}>
+            Mô phỏng
+          </a>
+          <a href="#dashboard" aria-current={dashboard ? "page" : undefined}>
+            Bảng điều khiển
+          </a>
+        </nav>
         <div className="status">{run ? "Đang mô phỏng" : "Tạm dừng"}</div>
         <button onClick={exportData} aria-label="Xuất dữ liệu CSV">
           <DownloadIcon />
@@ -651,147 +673,159 @@ function App() {
           </div>
         </div>
       </section>
-      <aside>
-        <div className="heading">
-          <h1>Điều hành vận tải</h1>
-          <small>{k.totalActiveUnits} phương tiện</small>
-        </div>
-        <div className="summary">
-          {[
-            ["Điểm giao", s.stops.length],
-            ["Sự cố", s.hazards.length],
-            ["Xe đổi tuyến", k.reroutedVansCount],
-          ].map(([t, v]) => (
-            <div key={t}>
-              <small>{t}</small>
-              <b>{v}</b>
-            </div>
-          ))}
-        </div>
-        <h2>Đội phương tiện</h2>
-        <div className="fleet">
-          {fleet.map((u) => (
-            <button
-              key={u.key}
-              className={id === u.key ? "on" : ""}
-              onClick={() => choose(u.key)}
-              style={{ borderLeftColor: u.color }}
-            >
-              {u.flight ? <DroneIcon /> : <TruckIcon />}
-              {u.key}
-            </button>
-          ))}
-        </div>
-        <article>
+      {dashboard ? (
+        <BangDieuKhien
+          s={s}
+          id={id}
+          choose={choose}
+          time={time}
+          seek={seek}
+          stopName={stopName}
+        />
+      ) : (
+        <aside>
           <div className="heading">
-            <h3>
-              {air ? "Máy bay" : "Xe lạnh"} · {id}
-            </h3>
-            {air ? (
-              <b>Pin dự kiến {air.batterySocPct}%</b>
-            ) : (
-              <b>{van!.plate.slice(3)}</b>
-            )}
+            <h1>Điều hành vận tải</h1>
+            <small>{k.totalActiveUnits} phương tiện</small>
           </div>
-          <p>
-            {air
-              ? air.status === "URGENT_AIR_DROP"
-                ? "Giao khẩn"
-                : air.status === "FLOOD_AIR_BYPASS"
-                  ? "Bay tránh ngập"
-                  : "Chuyển phát nhanh"
-              : van!.isRerouted
-                ? "Đã đổi tuyến"
-                : "Tuyến tiêu chuẩn"}{" "}
-            · {unit.temp < 0 ? "Đông lạnh" : "Bảo quản mát"}
-          </p>
-          {air && phase ? (
-            <>
-              <div className="route">
-                {air.origin.x === 0 ? "Bãi đáp Quận 1" : "Bãi đáp Bình Thạnh"}{" "}
-                {phase.returning ? "←" : "→"} {stopName(air.destination.stopId)}
-              </div>
-              <svg
-                className="profile"
-                viewBox="0 0 280 68"
-                aria-label="Mặt cắt độ cao đường bay"
-              >
-                <defs>
-                  <linearGradient id="shade" x2="0" y2="1">
-                    <stop stopColor="#30e6c2" stopOpacity=".36" />
-                    <stop offset="1" stopColor="#30e6c2" stopOpacity=".01" />
-                  </linearGradient>
-                </defs>
-                {[16, 38, 60].map((y) => (
-                  <path
-                    key={y}
-                    d={"M4 " + y + " h272"}
-                    stroke="#31505e"
-                    strokeDasharray="3 4"
-                  />
-                ))}
-                <polyline
-                  points={
-                    "4,64 " +
-                    air.sampledArc3D
-                      .map((p, i) => [
-                        4 + (i * 272) / (air.sampledArc3D.length - 1),
-                        62 - (p.altitudeM * 51) / air.peakAltitudeM,
-                      ])
-                      .join(" ") +
-                    " 276,64"
-                  }
-                  fill="url(#shade)"
-                  stroke="#46e8c5"
-                  strokeWidth="1.6"
-                />
-                <circle
-                  cx={4 + 272 * phase.fraction}
-                  cy={62 - (unit.pos.altitudeM * 51) / air.peakAltitudeM}
-                  r="4"
-                  fill="#fff"
-                  stroke="#18d4ab"
-                  strokeWidth="2"
-                />
-              </svg>
-              <small>
-                {phase.returning ? "Lượt về" : "Lượt đi"} · Độ cao tối đa{" "}
-                {fmt(air.peakAltitudeM)} m
-              </small>
-            </>
-          ) : (
-            <div className="route">
-              {van!.stopIds.map(stopName).join(" → ")}
-            </div>
-          )}
-          <div className="metrics">
+          <div className="summary">
             {[
-              ["Hành trình", fmt(unit.km) + " km"],
-              ["Nhiệt độ", fmt(unit.temp) + " °C"],
-              [
-                air ? "Tốc độ bay định mức" : "Tốc độ xe",
-                fmt(unit.velocity) + " km/h",
-              ],
-              air
-                ? ["Độ cao", fmt(unit.pos.altitudeM) + " m"]
-                : ["Đi vòng", fmt(van!.detourKm) + " km"],
+              ["Điểm giao", s.stops.length],
+              ["Sự cố", s.hazards.length],
+              ["Xe đổi tuyến", k.reroutedVansCount],
             ].map(([t, v]) => (
               <div key={t}>
                 <small>{t}</small>
-                <strong>{v}</strong>
+                <b>{v}</b>
               </div>
             ))}
           </div>
-          <small>
-            Vị trí mô phỏng · {coord.lat.toFixed(5)}° B, {coord.lng.toFixed(5)}°
-            Đ
-          </small>
-        </article>
-        <footer>
-          Dữ liệu và địa hình giả lập, chỉ dùng để minh họa. Mô hình dựa trên
-          FleetPulse GIS.
-        </footer>
-      </aside>
+          <h2>Đội phương tiện</h2>
+          <div className="fleet">
+            {fleet.map((u) => (
+              <button
+                key={u.key}
+                className={id === u.key ? "on" : ""}
+                onClick={() => choose(u.key)}
+                style={{ borderLeftColor: u.color }}
+              >
+                {u.flight ? <DroneIcon /> : <TruckIcon />}
+                {u.key}
+              </button>
+            ))}
+          </div>
+          <article>
+            <div className="heading">
+              <h3>
+                {air ? "Máy bay" : "Xe lạnh"} · {id}
+              </h3>
+              {air ? (
+                <b>Pin ước tính {flightStats(air, time, 0).battery}%</b>
+              ) : (
+                <b>{van!.plate.slice(3)}</b>
+              )}
+            </div>
+            <p>
+              {air
+                ? air.status === "URGENT_AIR_DROP"
+                  ? "Giao khẩn"
+                  : air.status === "FLOOD_AIR_BYPASS"
+                    ? "Bay tránh ngập"
+                    : "Chuyển phát nhanh"
+                : van!.isRerouted
+                  ? "Đã đổi tuyến"
+                  : "Tuyến tiêu chuẩn"}{" "}
+              · {unit.temp < 0 ? "Đông lạnh" : "Bảo quản mát"}
+            </p>
+            {air && phase ? (
+              <>
+                <div className="route">
+                  {air.origin.x === 0 ? "Bãi đáp Quận 1" : "Bãi đáp Bình Thạnh"}{" "}
+                  {phase.returning ? "←" : "→"}{" "}
+                  {stopName(air.destination.stopId)}
+                </div>
+                <svg
+                  className="profile"
+                  viewBox="0 0 280 68"
+                  aria-label="Mặt cắt độ cao đường bay"
+                >
+                  <defs>
+                    <linearGradient id="shade" x2="0" y2="1">
+                      <stop stopColor="#30e6c2" stopOpacity=".36" />
+                      <stop offset="1" stopColor="#30e6c2" stopOpacity=".01" />
+                    </linearGradient>
+                  </defs>
+                  {[16, 38, 60].map((y) => (
+                    <path
+                      key={y}
+                      d={"M4 " + y + " h272"}
+                      stroke="#31505e"
+                      strokeDasharray="3 4"
+                    />
+                  ))}
+                  <polyline
+                    points={
+                      "4,64 " +
+                      air.sampledArc3D
+                        .map((p, i) => [
+                          4 + (i * 272) / (air.sampledArc3D.length - 1),
+                          62 - (p.altitudeM * 51) / air.peakAltitudeM,
+                        ])
+                        .join(" ") +
+                      " 276,64"
+                    }
+                    fill="url(#shade)"
+                    stroke="#46e8c5"
+                    strokeWidth="1.6"
+                  />
+                  <circle
+                    cx={4 + 272 * phase.fraction}
+                    cy={62 - (unit.pos.altitudeM * 51) / air.peakAltitudeM}
+                    r="4"
+                    fill="#fff"
+                    stroke="#18d4ab"
+                    strokeWidth="2"
+                  />
+                </svg>
+                <small>
+                  {phase.returning ? "Lượt về" : "Lượt đi"} · Độ cao tối đa{" "}
+                  {fmt(air.peakAltitudeM)} m
+                </small>
+              </>
+            ) : (
+              <div className="route">
+                {van!.stopIds.map(stopName).join(" → ")}
+              </div>
+            )}
+            <div className="metrics">
+              {[
+                ["Hành trình", fmt(unit.km) + " km"],
+                ["Nhiệt độ", fmt(unit.temp) + " °C"],
+                [
+                  air ? "Tốc độ bay định mức" : "Tốc độ xe",
+                  fmt(unit.velocity) + " km/h",
+                ],
+                air
+                  ? ["Độ cao", fmt(unit.pos.altitudeM) + " m"]
+                  : ["Đi vòng", fmt(van!.detourKm) + " km"],
+              ].map(([t, v]) => (
+                <div key={t}>
+                  <small>{t}</small>
+                  <strong>{v}</strong>
+                </div>
+              ))}
+            </div>
+            <small>
+              Vị trí mô phỏng · {coord.lat.toFixed(5)}° B,{" "}
+              {coord.lng.toFixed(5)}° Đ
+            </small>
+          </article>
+          <footer>
+            Dữ liệu và địa hình giả lập, chỉ dùng để minh họa. Mô hình dựa trên
+            FleetPulse GIS.
+          </footer>
+        </aside>
+      )}
     </main>
   );
 }
