@@ -1067,15 +1067,16 @@ export function createLivingSaigonActors(
 
   // Sculpted 3D Saigon Fleet Dispatch Commander (100% open sky above head -> smiling face & eyes crystal clear!)
   const commander = buildDispatchCommander(reg);
-  commander.root.scale.setScalar(2.42);
+  commander.root.scale.setScalar(0.5);
   commander.root.position.set(1.08, HUB_DECK_Y + 0.06, 0.05);
   commander.root.rotation.y = -0.14;
   hubGroup.add(commander.root);
 
   // Illuminated 3D Saigon GIS Routing Console beside Commander
   const consoleGroup = new THREE.Group();
-  consoleGroup.position.set(-1.35, HUB_DECK_Y + 0.06, 0.62);
+  consoleGroup.position.set(0.26, HUB_DECK_Y + 0.06, 0.62);
   consoleGroup.rotation.y = 0.34;
+  consoleGroup.scale.setScalar(0.33);
   hubGroup.add(consoleGroup);
 
   const consoleDesk = new THREE.Mesh(
@@ -1255,7 +1256,7 @@ export function createLivingSaigonActors(
 
   // Sculpted Hero Autonomous Last-Mile Delivery Drone (SGN-DROP-01)
   const heroDroneGroup = new THREE.Group();
-  heroDroneGroup.scale.setScalar(1.75);
+  heroDroneGroup.scale.setScalar(0.85);
   root.add(heroDroneGroup);
 
   const droneCarbonMat = reg.track(

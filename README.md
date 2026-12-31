@@ -1,3 +1,22 @@
+# Drone GIS · Điều hành vận tải lạnh tại TP.HCM
+
+Trang mặc định bằng tiếng Việt dùng mô hình đô thị và bộ tính tuyến của [FleetPulse GIS](https://github.com/tvt987/fleetpulse-gis). Ba máy bay không người lái và bốn xe lạnh di chuyển trên cùng một đồng hồ ở cả hai chế độ xem. Các tuyến, địa hình, tọa độ, pin và chỉ số vận hành đều là dữ liệu mô phỏng. Không sử dụng để dẫn đường hoặc điều khiển phương tiện thật.
+
+## Chạy trang
+
+Dùng Node.js 22, chạy `npm ci` rồi `npm run dev`. Chạy `npm test` để kiểm thử và `npm run build` để tạo thư mục tĩnh `dist/`. Có thể kiểm tra bản dựng với `npm run preview`. Trang mô phỏng hoạt động độc lập với máy chủ .NET.
+
+## Thử một ca giao hàng
+
+1. Chọn mã máy bay hoặc xe để theo sát trong cảnh 3D. Dùng **Toàn cảnh** để quay lại. Chế độ **2D** hiển thị sơ đồ tuyến khi máy không hỗ trợ WebGL 2.
+2. Chọn **Kịch bản → Mưa ngập diện rộng** và theo dõi số xe đổi tuyến. Với **Thêm điểm giao khẩn**, chọn một vị trí trên sơ đồ để gán điểm giao cho xe.
+3. Dùng **Lớp** để xem vùng cấm bay hoặc tuyến vận chuyển. Nút tạm dừng giữ vị trí đội xe và máy bay. Hiệu ứng môi trường có thể tiếp tục chuyển động.
+4. Bấm **Xuất dữ liệu** để lưu ảnh chụp thông số của bảy phương tiện dưới dạng CSV. Đặt lại kịch bản để xóa cả điểm giao bổ sung.
+
+Mã giao diện mới nằm trong `src/dieuhanh.tsx` và `src/dieuhanh.css`. Giao diện nghiên cứu gốc vẫn còn trong `src/App.tsx` và `src/main.tsx`. Các mục bên dưới là tài liệu của bản gốc, bao gồm các tính năng phân tích nâng cao không hiển thị trên trang mô phỏng mới.
+
+---
+
 # FleetPulse GIS v4.0
 
 **Live 3D Urban Logistics Digital Twin, Autonomous Cold-Chain Delivery Drones & Click-to-Drop Storm/Jam CVRP Command** (`.NET 10` Clean Architecture Backend + `React 19` + `Three.js` WebGL Urban Twin & Interactive GIS Frontend) — engineered for high-density logistics corridors (**Ho Chi Minh City · Binh Duong · Dong Nai**).

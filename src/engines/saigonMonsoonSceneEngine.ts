@@ -1,3 +1,4 @@
+import { flightPhase, roadPhase } from './missionTime';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
@@ -608,7 +609,7 @@ function buildSculptedReeferVan(
   headlightMat: THREE.MeshBasicMaterial,
 ): DynamicVanBundle {
   const root = new THREE.Group();
-  root.scale.setScalar(1.36);
+  root.scale.setScalar(0.84);
 
   // 1. Merged chassis + 4 wheels (1 draw call!)
   const chassisParts: THREE.BufferGeometry[] = [];
@@ -693,7 +694,7 @@ function buildSculptedQuadDrone(
   scene: THREE.Scene,
 ): DynamicDroneBundle {
   const root = new THREE.Group();
-  root.scale.setScalar(1.48);
+  root.scale.setScalar(1.04);
   const accent = new THREE.Color(drone.color);
   const offsets: ReadonlyArray<readonly [number, number]> = [
     [-0.95, -0.95],
@@ -859,11 +860,16 @@ export class SaigonMonsoonSceneController {
   private hoveredId: string | null = null;
   private selectedId: string | null = null;
   private simClock = 12.5;
+  private missionTime?: () => number;
+
+  public syncMissionTime(clock: () => number): void {
+    this.missionTime = clock;
+  }
   private hudSyncAccum = 0;
 
   // Orbit control state (frames Elevated Glass Hub + Commander + Saigon Corridor cleanly)
   private yaw = 0.54;
-  private pitch = 0.52;
+  private pitch = 0.61;
   private distance = 76;
   private readonly orbitTarget = new THREE.Vector3(6, 4.5, 4);
   private isPointerDown = false;
@@ -1524,7 +1530,7 @@ export class SaigonMonsoonSceneController {
   public resetCamera(): void {
     this.disengageTourIfActive();
     this.yaw = 0.54;
-    this.pitch = 0.52;
+    this.pitch = 0.61;
     this.distance = 76;
     this.orbitTarget.set(6, 4.5, 4);
     this.cameraMode = 'ISOMETRIC';
@@ -1551,7 +1557,7 @@ export class SaigonMonsoonSceneController {
     this.hemiLight.groundColor.set(atm.ambientGroundHex);
     this.hemiLight.intensity = atm.hemiIntensity;
     this.fog.color.set(atm.fogColorHex);
-    this.fog.density = atm.fogDensity;
+    this.fog.density = Math.max(0.0068, atm.fogDensity);
     this.scene.environmentIntensity = atm.envIntensity;
     this.runtime.renderer.toneMappingExposure = atm.exposure;
 
@@ -1903,6 +1909,7 @@ export class SaigonMonsoonSceneController {
     }
 
     // 5. Animate 4 Sculpted Refrigerated Vans along A* / CVRP Routes
+    const missionSeconds = this.missionTime?.();
     const shiftBoost = this.shiftProgressPct * 0.008;
     for (let i = 0; i < curr.vans.length; i++) {
       const van = curr.vans[i];
@@ -1910,7 +1917,7 @@ export class SaigonMonsoonSceneController {
       if (!bundle || van.waypointsXZ.length < 2) continue;
 
       const speedFactor = (van.speedKmh / 44) * 0.017;
-      const progress = (van.progressOffset + shiftBoost + this.simClock * speedFactor) % 1;
+      const progress = missionSeconds !== undefined ? roadPhase(van, missionSeconds) : (van.progressOffset + shiftBoost + this.simClock * speedFactor) % 1;
       const sample = samplePolylineXZAtProgress(van.waypointsXZ, progress);
 
       bundle.root.position.set(sample.x, 0.08, sample.z);
@@ -1932,8 +1939,9 @@ export class SaigonMonsoonSceneController {
       if (!bundle || drone.sampledArc3D.length < 2) continue;
 
       const cycle = drone.phaseOffset * Math.PI * 2 + this.simClock * 0.34;
-      const raw = 0.22 + 0.58 * (0.5 - 0.5 * Math.cos(cycle));
-      const forward = Math.sin(cycle) >= 0;
+      const phase = missionSeconds !== undefined ? flightPhase(drone, missionSeconds) : null;
+      const raw = phase ? phase.fraction : 0.22 + 0.58 * (0.5 - 0.5 * Math.cos(cycle));
+      const forward = phase ? !phase.returning : Math.sin(cycle) >= 0;
       const sample = sampleDroneArcAtProgress(drone.sampledArc3D, raw);
       const heading = forward ? sample.headingRad : sample.headingRad + Math.PI;
 

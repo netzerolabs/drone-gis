@@ -1,0 +1,798 @@
+import { useState, useRef, useEffect, memo } from "react";
+import { createRoot } from "react-dom/client";
+import { SaigonMonsoonSceneController as Scene } from "./engines/saigonMonsoonSceneEngine";
+import type { ProjectedCalloutPin } from "./graphics";
+import {
+  createInitialUrbanTwin,
+  addHazardToUrbanTwin,
+  applyMonsoonStormPreset,
+  clearAllHazards,
+  insertUrgentStopIntoUrbanTwin,
+  urbanXZToLatLng,
+  sampleDroneArcAtProgress,
+  samplePolylineXZAtProgress,
+  type UrbanTwinState,
+  type PointXZ,
+} from "./engines/urbanDroneTwinEngine";
+import { flightPhase, roadPhase } from "./engines/missionTime";
+import {
+  DroneIcon,
+  TruckIcon,
+  LayersIcon,
+  RotateCcwIcon,
+  CloudStormIcon,
+  MapPinPlusIcon,
+  AlertTriangleIcon,
+  CrosshairIcon,
+  PlayIcon,
+  PauseIcon,
+  CompassTourIcon,
+  SunIcon,
+  DownloadIcon,
+} from "./components/Icons";
+import "./dieuhanh.css";
+
+const names = [
+  "Kho lạnh Bến Thành",
+  "Trạm trung chuyển Thủ Thiêm",
+  "Phòng khám Bình Thạnh",
+  "Trung tâm vắc xin Pasteur",
+  "Kho thực phẩm Phú Mỹ Hưng",
+  "Kho hàng không Tân Sơn Nhất",
+  "Cảng lạnh Cát Lái",
+  "Kho dược Quận 7",
+  "Chợ thủy sản Chợ Lớn",
+  "Bến sinh phẩm sông Sài Gòn",
+];
+const stopName = (id: string) =>
+  names[Number(id.split("-")[1]) - 1] ?? "Điểm khẩn " + id.split("-").at(-1);
+const weather = {
+  DAWN_BREAK: "Bình minh",
+  TWILIGHT_CLEAR: "Hoàng hôn",
+  MONSOON_SQUALL: "Mưa giông",
+  STORM_MIDNIGHT: "Đêm bão",
+};
+const layers = {
+  cvrpRoutes: "Tuyến vận chuyển",
+  floodInundation: "Vùng sự cố",
+  droneGeofences: "Vùng cấm bay",
+  thermalDrift: "Vùng nhiệt xe",
+};
+const actions = {
+  flood: "Đặt vùng ngập",
+  jam: "Đặt điểm ùn tắc",
+  stop: "Thêm điểm giao khẩn",
+};
+const fmt = (n: number) =>
+  n.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+const points = (p: readonly PointXZ[]) =>
+  p.map((a) => [a.x, a.z].join(",")).join(" ");
+type Layers = Record<keyof typeof layers, boolean>;
+const Base = memo(function Base({ s, l }: { s: UrbanTwinState; l: Layers }) {
+  const nodes = new Map(s.nodes.map((n) => [n.id, n]));
+  return (
+    <g strokeLinejoin="round">
+      {s.buildings.map((b) => (
+        <rect
+          key={b.id}
+          x={b.x - b.width / 2}
+          y={b.z - b.depth / 2}
+          width={b.width}
+          height={b.depth}
+          fill="#253846"
+        />
+      ))}
+      <polyline
+        points={points(s.riverPoints)}
+        fill="none"
+        stroke="#165575"
+        strokeWidth="7"
+      />
+      {s.edges.map((e) => (
+        <polyline
+          key={e.id}
+          points={points([nodes.get(e.from)!, nodes.get(e.to)!])}
+          fill="none"
+          stroke="#455869"
+          strokeWidth=".72"
+        />
+      ))}
+      {l.droneGeofences &&
+        s.noFlyZones.map((n) => (
+          <circle
+            key={n.id}
+            cx={n.x}
+            cy={n.z}
+            r={n.radiusUnits}
+            fill="#ff486923"
+            stroke="#ff8291"
+            strokeWidth=".21"
+            strokeDasharray=".7 .4"
+          />
+        ))}
+      {l.cvrpRoutes && [
+        ...s.vans.map((v) => (
+          <polyline
+            key={v.vehicleId}
+            points={points(v.waypointsXZ)}
+            stroke={v.color}
+            strokeWidth=".31"
+            fill="none"
+          />
+        )),
+        ...s.drones.map((d) => (
+          <polyline
+            key={d.droneId}
+            points={points(d.sampledArc3D)}
+            stroke={d.color}
+            strokeDasharray="1 .5"
+            strokeWidth=".45"
+            fill="none"
+          />
+        )),
+      ]}
+      {l.floodInundation &&
+        s.hazards.map((h) => (
+          <circle
+            key={h.id}
+            cx={h.x}
+            cy={h.z}
+            r={h.radiusUnits}
+            fill={h.kind === "FLOOD_ZONE" ? "#258aff66" : "#ff8a1366"}
+            stroke="#fff"
+            strokeWidth=".16"
+          />
+        ))}
+      {s.stops.map((a) => (
+        <circle
+          key={a.id}
+          cx={a.x}
+          cy={a.z}
+          r=".83"
+          strokeWidth=".32"
+          stroke="#fff"
+          fill={a.isCustom ? "#ff761c" : "#0c2438"}
+        >
+          <title>{stopName(a.id)}</title>
+        </circle>
+      ))}
+      {[
+        [-21, -34, "TÂN SƠN NHẤT"],
+        [22, -23, "BÌNH THẠNH"],
+        [-9, -5, "QUẬN 1"],
+        [24, 6, "THỦ THIÊM"],
+        [5, 34, "QUẬN 7"],
+        [-24, 20, "CHỢ LỚN"],
+      ].map(([x, y, t]) => (
+        <text
+          key={t}
+          x={x}
+          y={y}
+          fill="#cfdfec"
+          fontSize="2.1"
+          textAnchor="middle"
+          stroke="#0e1c28"
+          strokeWidth=".55"
+          paintOrder="stroke"
+        >
+          {t}
+        </text>
+      ))}
+    </g>
+  );
+});
+
+function App() {
+  const [s, set] = useState(createInitialUrbanTwin),
+    [id, pick] = useState("DRN-01"),
+    [map, showMap] = useState(false),
+    [fail, error] = useState(false);
+  const [run, play] = useState(true),
+    [rate, speed] = useState(10),
+    [time, tick] = useState(0),
+    [sky, change] = useState<keyof typeof weather>("DAWN_BREAK");
+  const [view, look] = useState<"all" | "follow" | "tour">("all"),
+    [menu, open] = useState(""),
+    [tool, arm] = useState<keyof typeof actions | null>(null);
+  const [l, toggle] = useState<Layers>({
+    cvrpRoutes: true,
+    floodInundation: true,
+    droneGeofences: false,
+    thermalDrift: false,
+  });
+  const [pins, project] = useState<ProjectedCalloutPin[]>([]),
+    [notice, report] = useState("");
+  const host = useRef<HTMLDivElement>(null),
+    scene = useRef<Scene | null>(null),
+    clock = useRef(0);
+  const handlers = useRef({ ground, choose });
+  handlers.current = { ground, choose };
+  function choose(key: string) {
+    pick(key);
+    look("follow");
+    arm(null);
+    open("");
+  }
+  function ground(x: number, z: number) {
+    if (!tool) return;
+    if (tool === "stop") {
+      const r = insertUrgentStopIntoUrbanTwin(s, { x, z });
+      set(r.state);
+      report("Đã giao điểm khẩn cho " + r.assignedVehicleId);
+    } else {
+      set(
+        addHazardToUrbanTwin(s, {
+          x,
+          z,
+          kind: tool === "jam" ? "TRAFFIC_JAM" : "FLOOD_ZONE",
+        }),
+      );
+      report(tool === "jam" ? "Đã thêm điểm ùn tắc" : "Đã thêm vùng ngập");
+    }
+    arm(null);
+  }
+  useEffect(() => {
+    if (notice) {
+      const n = setTimeout(() => report(""), 4200);
+      return () => clearTimeout(n);
+    }
+  }, [notice, s]);
+  useEffect(() => {
+    if (fail) return;
+    const el = host.current!;
+    try {
+      const c = new Scene(el, s, {
+        onUnitPicked: (_, key) => handlers.current.choose(key),
+        onGroundClicked: (x, z) => handlers.current.ground(x, z),
+        onHoverChanged: (key) => (el.style.cursor = key ? "pointer" : "grab"),
+        onTourStateChanged: (t) => {
+          if (!t.active) look((v) => (v === "tour" ? "all" : v));
+        },
+        onTelemetryTick: (p) => project(p.calloutPins),
+      });
+      scene.current = c;
+      c.syncMissionTime(() => clock.current);
+      const lost = () => {
+        error(true);
+        showMap(true);
+      };
+      const canvas = c.runtime.renderer.domElement;
+      canvas.addEventListener("webglcontextlost", lost);
+      return () => {
+        canvas.removeEventListener("webglcontextlost", lost);
+        scene.current = null;
+        c.dispose();
+        el.replaceChildren();
+      };
+    } catch (e) {
+      console.error(e);
+      error(true);
+      showMap(true);
+    }
+  }, [fail]);
+  useEffect(() => {
+    if (!run) {
+      tick(clock.current);
+      return;
+    }
+    let last = performance.now(),
+      frame = 0,
+      draw = 0;
+    function next(now: number) {
+      clock.current += Math.max(0, Math.min(0.5, (now - last) / 1000)) * rate;
+      last = now;
+      if (now - draw > (map ? 50 : 180)) {
+        tick(clock.current);
+        draw = now;
+      }
+      frame = requestAnimationFrame(next);
+    }
+    frame = requestAnimationFrame(next);
+    return () => cancelAnimationFrame(frame);
+  }, [run, rate, map]);
+  useEffect(() => {
+    scene.current?.updateTwinState(s);
+  }, [s]);
+  useEffect(() => {
+    scene.current?.setOverlays(l);
+  }, [l, s]);
+  useEffect(() => {
+    scene.current?.setWeatherPreset(sky);
+  }, [sky]);
+  useEffect(() => {
+    scene.current?.setSimulationMotion(run, rate);
+  }, [run, rate, map]);
+  const air = s.drones.find((d) => d.droneId === id),
+    van = s.vans.find((v) => v.vehicleId === id);
+  useEffect(() => {
+    const c = scene.current;
+    if (!c || map) return;
+    c.setFollowedUnit(air ? "DRONE" : "VAN", id);
+    if (view === "tour") c.setTourActive(true);
+    else if (view === "all") c.resetCamera();
+    else c.setCameraMode(air ? "DRONE_FOLLOW" : "STREET_CHASE");
+  }, [view, id, map]);
+  const fleet = [
+    ...s.drones.map((d) => {
+      const f = flightPhase(d, time);
+      return {
+        key: d.droneId,
+        pos: sampleDroneArcAtProgress(d.sampledArc3D, f.fraction),
+        temp: d.coldBoxTempC,
+        km: d.flightDistanceKm,
+        velocity: d.cruiseSpeedKmh,
+        color: d.color,
+        flight: true,
+      };
+    }),
+    ...s.vans.map((v) => ({
+      key: v.vehicleId,
+      pos: {
+        ...samplePolylineXZAtProgress(v.waypointsXZ, roadPhase(v, time)),
+        altitudeM: 0,
+      },
+      temp: v.currentTempC,
+      km: v.activeDistanceKm,
+      velocity: v.speedKmh,
+      color: v.color,
+      flight: false,
+    })),
+  ];
+  const unit = fleet.find((u) => u.key === id)!,
+    coord = urbanXZToLatLng(unit.pos),
+    phase = air ? flightPhase(air, time) : null;
+  const k = s.kpis;
+  function reset() {
+    clock.current = 0;
+    tick(0);
+    set(createInitialUrbanTwin());
+    change("DAWN_BREAK");
+    arm(null);
+    pick("DRN-01");
+    open("");
+    look("all");
+    scene.current?.resetCamera();
+    report("Đã đặt lại kịch bản");
+  }
+  function exportData() {
+    const rows = fleet.map((u) => {
+      const p = urbanXZToLatLng(u.pos);
+      return [
+        u.key,
+        Math.floor(time),
+        p.lat,
+        p.lng,
+        u.pos.altitudeM.toFixed(1),
+        u.temp,
+        u.km,
+      ];
+    });
+    const blob = new Blob(
+      [
+        "\ufeffMã phương tiện,Giây mô phỏng,Vĩ độ mô phỏng,Kinh độ mô phỏng,Cao độ (m),Nhiệt độ (°C),Chiều dài tuyến (km)\r\n" +
+          rows.map((row) => row.join(",")).join("\r\n"),
+      ],
+      { type: "text/csv;charset=utf-8" },
+    );
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "du-lieu-mo-phong.csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  return (
+    <main>
+      <header>
+        <div className="brand">
+          <DroneIcon />
+          Drone GIS
+        </div>
+        <span className="place">TP. Hồ Chí Minh</span>
+        <div className="status">{run ? "Đang mô phỏng" : "Tạm dừng"}</div>
+        <button onClick={exportData} aria-label="Xuất dữ liệu CSV">
+          <DownloadIcon />
+          <span>Xuất dữ liệu</span>
+        </button>
+      </header>
+      <section>
+        <div className="stage" ref={host} hidden={map} />
+        {map ? (
+          <svg
+            className="map"
+            viewBox="-51 -51 102 102"
+            onClick={(e) => {
+              const a = e.currentTarget,
+                p = new DOMPoint(e.clientX, e.clientY).matrixTransform(
+                  a.getScreenCTM()!.inverse(),
+                );
+              if (Math.abs(p.x) <= 48 && Math.abs(p.y) <= 48) ground(p.x, p.y);
+              else if (tool) report("Chọn vị trí bên trong sơ đồ");
+            }}
+          >
+            <Base s={s} l={l} />
+            {fleet.map((u) => (
+              <g
+                key={u.key}
+                transform={"translate(" + u.pos.x + " " + u.pos.z + ")"}
+                style={{ cursor: "pointer" }}
+                onClick={(e) => {
+                  if (!tool) {
+                    e.stopPropagation();
+                    choose(u.key);
+                  }
+                }}
+              >
+                {!u.flight && l.thermalDrift && (
+                  <circle r="4" fill="#18ceff44" />
+                )}
+                <circle
+                  r={u.key === id ? 1.85 : 1.25}
+                  fill={u.color}
+                  stroke="white"
+                  strokeWidth=".34"
+                />
+                <text
+                  y="-2.4"
+                  fontSize="2.1"
+                  fontWeight="bold"
+                  fill="white"
+                  stroke="#091521"
+                  strokeWidth=".6"
+                  paintOrder="stroke"
+                  textAnchor="middle"
+                >
+                  {u.key}
+                </text>
+              </g>
+            ))}
+          </svg>
+        ) : (
+          pins.map((p) => (
+            <span
+              key={p.id}
+              className="pin"
+              style={{ left: p.anchorX, top: p.anchorY }}
+            >
+              {p.id}
+            </span>
+          ))
+        )}
+        <div className="toolbar">
+          <div className="group">
+            <button
+              disabled={fail}
+              className={!map ? "on" : ""}
+              onClick={() => {
+                showMap(false);
+                look("all");
+              }}
+            >
+              3D
+            </button>
+            <button
+              className={map ? "on" : ""}
+              onClick={() => {
+                showMap(true);
+                look("all");
+              }}
+            >
+              2D
+            </button>
+          </div>
+          {!map && (
+            <label>
+              <SunIcon />
+              <select
+                aria-label="Thời tiết"
+                value={sky}
+                onChange={(e) => change(e.target.value as keyof typeof weather)}
+              >
+                {Object.entries(weather).map(([key, v]) => (
+                  <option key={key} value={key}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button
+            className={menu === "layers" ? "on" : ""}
+            onClick={() => open(menu === "layers" ? "" : "layers")}
+          >
+            <LayersIcon />
+            Lớp
+          </button>
+          <button
+            className={menu === "events" || tool ? "on" : ""}
+            onClick={() => open(menu === "events" ? "" : "events")}
+          >
+            <AlertTriangleIcon />
+            Kịch bản
+          </button>
+        </div>
+        {menu && (
+          <div className="popup">
+            {menu === "layers" ? (
+              (Object.keys(layers) as (keyof Layers)[]).map((key) => (
+                <label key={key}>
+                  <input
+                    type="checkbox"
+                    checked={l[key]}
+                    onChange={() => toggle({ ...l, [key]: !l[key] })}
+                  />
+                  {layers[key]}
+                </label>
+              ))
+            ) : (
+              <>
+                {(Object.keys(actions) as (keyof typeof actions)[]).map(
+                  (key) => (
+                    <button
+                      key={key}
+                      onClick={() => {
+                        arm(key);
+                        open("");
+                        look("all");
+                        toggle({ ...l, floodInundation: true });
+                      }}
+                    >
+                      <MapPinPlusIcon />
+                      {actions[key]}
+                    </button>
+                  ),
+                )}
+                <button
+                  onClick={() => {
+                    set(applyMonsoonStormPreset(s));
+                    toggle({ ...l, floodInundation: true });
+                    change("MONSOON_SQUALL");
+                    open("");
+                    arm(null);
+                    report("Đã áp dụng kịch bản mưa ngập");
+                  }}
+                >
+                  <CloudStormIcon />
+                  Mưa ngập diện rộng
+                </button>
+                <button
+                  onClick={() => {
+                    set(clearAllHazards(s));
+                    change("DAWN_BREAK");
+                    open("");
+                    arm(null);
+                    report("Đã xóa các vùng sự cố");
+                  }}
+                >
+                  Xóa sự cố
+                </button>
+                <button onClick={reset}>
+                  <RotateCcwIcon />
+                  Đặt lại kịch bản
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {(tool || notice) && (
+          <button
+            className="notice"
+            role="status"
+            onClick={() => {
+              arm(null);
+              report("");
+            }}
+          >
+            {tool
+              ? actions[tool] + " · Chọn vị trí trên bản đồ · Hủy"
+              : notice + " ×"}
+          </button>
+        )}
+        <div className="bottom">
+          <div className="caption">
+            {fail
+              ? "Thiết bị không hỗ trợ WebGL 2 · Sơ đồ 2D"
+              : map
+                ? "Sơ đồ mô phỏng · Bắc ở trên"
+                : view === "all"
+                  ? "Kéo để xoay · Ctrl + cuộn để thu phóng"
+                  : view === "tour"
+                    ? "Đang tham quan thành phố"
+                    : "Theo sát " + id}
+          </div>
+          <div className="transport">
+            <button
+              className="start"
+              aria-label={run ? "Tạm dừng" : "Tiếp tục"}
+              onClick={() => play(!run)}
+            >
+              {run ? <PauseIcon /> : <PlayIcon />}
+            </button>
+            <strong>
+              {[
+                Math.floor(time / 3600),
+                Math.floor(time / 60) % 60,
+                Math.floor(time) % 60,
+              ]
+                .map((n) => String(n).padStart(2, "0"))
+                .join(":")}
+            </strong>
+            {[1, 10, 30].map((n) => (
+              <button
+                key={n}
+                className={rate === n ? "on" : ""}
+                onClick={() => speed(n)}
+              >
+                {n}×
+              </button>
+            ))}
+            {!map && (
+              <>
+                <button
+                  aria-label="Toàn cảnh"
+                  className={view === "all" ? "on" : ""}
+                  onClick={() => {
+                    look("all");
+                    scene.current?.resetCamera();
+                  }}
+                >
+                  <CrosshairIcon />
+                  <span>Toàn cảnh</span>
+                </button>
+                <button
+                  aria-label="Tham quan"
+                  className={view === "tour" ? "on" : ""}
+                  onClick={() => look(view === "tour" ? "all" : "tour")}
+                >
+                  <CompassTourIcon />
+                  <span>Tham quan</span>
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </section>
+      <aside>
+        <div className="heading">
+          <h1>Điều hành vận tải</h1>
+          <small>{k.totalActiveUnits} phương tiện</small>
+        </div>
+        <div className="summary">
+          {[
+            ["Điểm giao", s.stops.length],
+            ["Sự cố", s.hazards.length],
+            ["Xe đổi tuyến", k.reroutedVansCount],
+          ].map(([t, v]) => (
+            <div key={t}>
+              <small>{t}</small>
+              <b>{v}</b>
+            </div>
+          ))}
+        </div>
+        <h2>Đội phương tiện</h2>
+        <div className="fleet">
+          {fleet.map((u) => (
+            <button
+              key={u.key}
+              className={id === u.key ? "on" : ""}
+              onClick={() => choose(u.key)}
+              style={{ borderLeftColor: u.color }}
+            >
+              {u.flight ? <DroneIcon /> : <TruckIcon />}
+              {u.key}
+            </button>
+          ))}
+        </div>
+        <article>
+          <div className="heading">
+            <h3>
+              {air ? "Máy bay" : "Xe lạnh"} · {id}
+            </h3>
+            {air ? (
+              <b>Pin dự kiến {air.batterySocPct}%</b>
+            ) : (
+              <b>{van!.plate.slice(3)}</b>
+            )}
+          </div>
+          <p>
+            {air
+              ? air.status === "URGENT_AIR_DROP"
+                ? "Giao khẩn"
+                : air.status === "FLOOD_AIR_BYPASS"
+                  ? "Bay tránh ngập"
+                  : "Chuyển phát nhanh"
+              : van!.isRerouted
+                ? "Đã đổi tuyến"
+                : "Tuyến tiêu chuẩn"}{" "}
+            · {unit.temp < 0 ? "Đông lạnh" : "Bảo quản mát"}
+          </p>
+          {air && phase ? (
+            <>
+              <div className="route">
+                {air.origin.x === 0 ? "Bãi đáp Quận 1" : "Bãi đáp Bình Thạnh"}{" "}
+                {phase.returning ? "←" : "→"} {stopName(air.destination.stopId)}
+              </div>
+              <svg
+                className="profile"
+                viewBox="0 0 280 68"
+                aria-label="Mặt cắt độ cao đường bay"
+              >
+                <defs>
+                  <linearGradient id="shade" x2="0" y2="1">
+                    <stop stopColor="#30e6c2" stopOpacity=".36" />
+                    <stop offset="1" stopColor="#30e6c2" stopOpacity=".01" />
+                  </linearGradient>
+                </defs>
+                {[16, 38, 60].map((y) => (
+                  <path
+                    key={y}
+                    d={"M4 " + y + " h272"}
+                    stroke="#31505e"
+                    strokeDasharray="3 4"
+                  />
+                ))}
+                <polyline
+                  points={
+                    "4,64 " +
+                    air.sampledArc3D
+                      .map((p, i) => [
+                        4 + (i * 272) / (air.sampledArc3D.length - 1),
+                        62 - (p.altitudeM * 51) / air.peakAltitudeM,
+                      ])
+                      .join(" ") +
+                    " 276,64"
+                  }
+                  fill="url(#shade)"
+                  stroke="#46e8c5"
+                  strokeWidth="1.6"
+                />
+                <circle
+                  cx={4 + 272 * phase.fraction}
+                  cy={62 - (unit.pos.altitudeM * 51) / air.peakAltitudeM}
+                  r="4"
+                  fill="#fff"
+                  stroke="#18d4ab"
+                  strokeWidth="2"
+                />
+              </svg>
+              <small>
+                {phase.returning ? "Lượt về" : "Lượt đi"} · Độ cao tối đa{" "}
+                {fmt(air.peakAltitudeM)} m
+              </small>
+            </>
+          ) : (
+            <div className="route">
+              {van!.stopIds.map(stopName).join(" → ")}
+            </div>
+          )}
+          <div className="metrics">
+            {[
+              ["Hành trình", fmt(unit.km) + " km"],
+              ["Nhiệt độ", fmt(unit.temp) + " °C"],
+              [
+                air ? "Tốc độ bay định mức" : "Tốc độ xe",
+                fmt(unit.velocity) + " km/h",
+              ],
+              air
+                ? ["Độ cao", fmt(unit.pos.altitudeM) + " m"]
+                : ["Đi vòng", fmt(van!.detourKm) + " km"],
+            ].map(([t, v]) => (
+              <div key={t}>
+                <small>{t}</small>
+                <strong>{v}</strong>
+              </div>
+            ))}
+          </div>
+          <small>
+            Vị trí mô phỏng · {coord.lat.toFixed(5)}° B, {coord.lng.toFixed(5)}°
+            Đ
+          </small>
+        </article>
+        <footer>
+          Dữ liệu và địa hình giả lập, chỉ dùng để minh họa. Mô hình dựa trên
+          FleetPulse GIS.
+        </footer>
+      </aside>
+    </main>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
