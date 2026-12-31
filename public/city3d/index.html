@@ -116,7 +116,7 @@ body:not(.on) :is(#top,#side,#bar,#hint){visibility:hidden}
 #about .line{margin-top:12px}
 
 #load{position:absolute;inset:0;z-index:5;background:var(--night);color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:0 24px 64px;transition:opacity .6s}
-#load.gone{opacity:0;pointer-events:none}
+#lite-link{display:none;color:#8de4d4;margin-top:12px}#load.bad #lite-link{display:inline-block}#load.gone{opacity:0;pointer-events:none}
 #lN{font-size:clamp(52px,15vw,120px);font-weight:700;line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
 #lT{margin:10px 0 0;font-size:clamp(17px,4.6vw,24px);font-weight:500;line-height:1.35;max-width:30em}
 #lS{margin:14px 0 0;color:#9fb0c3;font-size:15px;max-width:34em}
@@ -217,14 +217,14 @@ body:not(.on) :is(#top,#side,#bar,#hint){visibility:hidden}
   </tbody></table>
   <p style="margin-top:10px">Ảnh vệ tinh chỉ đo được tới khoảng 98 m. Toà cao hơn mức đó mà chưa có số công bố là phỏng đoán.</p>
   <p>Mặt tiền, màu sơn, mái, phần lớn cây và toàn bộ xe là máy tự vẽ, không phải ảnh thật. Bản đồ này để xem và khám phá, không dùng để đo đạc hay làm hồ sơ.</p>
-  <h3>Cách đi lại</h3>
+  <p><a href="./lite.html">Chế độ 2.5D nhẹ (không cần WebGL 2)</a></p><h3>Cách đi lại</h3>
   <p>Điện thoại: một ngón để đi; hai ngón để xoay và phóng, vuốt hai ngón lên xuống để nghiêng; chạm hai lần để tới gần.</p>
   <p>Máy tính: kéo để đi, chuột phải để xoay và nghiêng, lăn để phóng. Phím mũi tên, Q E, R F, cộng trừ và các số 1 đến 0 cũng dùng được.</p>
   <h3>Nguồn</h3><p>Bản đồ gốc do người dùng cung cấp. Nhãn cũ ghi 176.272 toà nhà; bộ dữ liệu gốc có 176.831 bản ghi nhà và 15 công trình nổi bật. Không dùng để dẫn đường hoặc điều khiển drone thực.</p>
   <p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, <a href="https://overturemaps.org/" target="_blank" rel="noopener">Overture Maps</a>, <a href="https://sites.research.google/gr/open-buildings/temporal/" target="_blank" rel="noopener">Google Open Buildings 2.5D Temporal</a>, chiều cao công bố của từng công trình.</p>
   <button type="button" id="aClose" class="line">Đóng</button>
 </div></dialog>
-<div id="load"><div id="lN">0</div><p id="lT">toà nhà của trung tâm Thành phố Hồ Chí Minh</p><p id="lS">Đang xếp từng căn vào đúng chỗ…</p><div id="lW"><div id="lB" style="transform: scaleX(0);"></div></div><button type="button" id="again" hidden="">Tải lại</button></div>
+<div id="load"><div id="lN">0</div><p id="lT">toà nhà của trung tâm Thành phố Hồ Chí Minh</p><p id="lS">Đang xếp từng căn vào đúng chỗ…</p><div id="lW"><div id="lB" style="transform: scaleX(0);"></div></div><button type="button" id="again" hidden="">Tải lại</button><a id="lite-link" href="./lite.html">Mở chế độ 2.5D nhẹ</a></div>
 
 <script src="./shaders.js"></script>
 <script src="./viewer.js"></script>

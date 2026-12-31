@@ -483,7 +483,7 @@ let dead = false;
 function fail(msg, e) { if (dead) return; dead = true; City = null; $('load').hidden = false; $('load').classList.add('bad'); $('lT').textContent = msg; $('lS').textContent = 'Thử tải lại trang. Nếu vẫn không được, mở bằng Chrome, Edge hoặc Safari bản mới trên máy khác.'; $('again').hidden = false; if (e) console.error(e); }
 $('again').addEventListener('click', () => location.reload());
 function boot() {
-  if (!gl) { fail('Trình duyệt này không có WebGL 2.', null); return; } const TOTAL = 176831; { const p = PLACES.find(p => '#' + p[0] === location.hash); if (p) set({ x: p[2], y: p[3], z: p[8], yaw: p[5], pitch: p[6], dist: p[7] * (cw() < ch() ? 1.22 : 1) }); else home(); }
+  if (!gl) { location.replace('./lite.html'); return; } const TOTAL = 176831; { const p = PLACES.find(p => '#' + p[0] === location.hash); if (p) set({ x: p[2], y: p[3], z: p[8], yaw: p[5], pitch: p[6], dist: p[7] * (cw() < ch() ? 1.22 : 1) }); else home(); }
   try { need(SCAN, false); need(DAY, false); } catch (e) { fail('Trình duyệt này không vẽ được bản đồ.', e); return; }
   const w = new Worker('worker.js'); w.onerror = e => fail('Không tải được dữ liệu thành phố.', e.message || e); w.onmessage = ({ data: m }) => {
     if (m.type === 'progress') { $('lN').textContent = vn(Math.round(TOTAL * m.p)); $('lB').style.transform = `scaleX(${m.p})`; } else if (m.type === 'stage') { $('lN').textContent = vn(TOTAL); $('lS').textContent = 'Đang xếp từng căn vào đúng chỗ…'; $('load').classList.add('work'); }
